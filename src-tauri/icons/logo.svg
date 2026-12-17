@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Ícone Connect · Cenário: o arco do fone de DJ é o topo do lustre; as conchas do fone são as pontas dos braços. -->
+  <rect width="1024" height="1024" rx="224" fill="#0f1424"/>
+  <g fill="none" stroke="#c9a96e" stroke-linecap="round" stroke-linejoin="round">
+    <!-- arco do fone -->
+    <path d="M 236 610 A 276 276 0 0 1 788 610" stroke-width="52"/>
+    <!-- corrente do lustre, pendurada no topo do arco -->
+    <path d="M 512 334 L 512 420" stroke-width="16"/>
+    <!-- braços do lustre, que terminam nas conchas -->
+    <path d="M 512 468 C 512 590 380 600 300 600" stroke-width="22"/>
+    <path d="M 512 468 C 512 590 644 600 724 600" stroke-width="22"/>
+    <!-- bacia central -->
+    <path d="M 404 612 Q 512 720 620 612" stroke-width="22"/>
+  </g>
+  <!-- enfeite no centro -->
+  <circle cx="512" cy="446" r="30" fill="#c9a96e"/>
+  <!-- conchas do fone -->
+  <rect x="196" y="556" width="116" height="188" rx="46" fill="#c9a96e"/>
+  <rect x="712" y="556" width="116" height="188" rx="46" fill="#c9a96e"/>
+  <!-- gotas de cristal -->
+  <g fill="#b8bcc6">
+    <path d="M 456 676 q 26 44 0 74 q -26 -30 0 -74 z"/>
+    <path d="M 512 704 q 30 52 0 88 q -30 -36 0 -88 z"/>
+    <path d="M 568 676 q 26 44 0 74 q -26 -30 0 -74 z"/>
+  </g>
+  <g stroke="#b8bcc6" stroke-width="6" stroke-linecap="round">
+    <path d="M 456 650 L 456 676"/>
+    <path d="M 512 664 L 512 704"/>
+    <path d="M 568 650 L 568 676"/>
+  </g>
+</svg>
