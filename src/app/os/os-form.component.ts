@@ -73,6 +73,7 @@ export class OsFormComponent {
   // Modelos desta empresa por local_id: material e observações de sempre naquele lugar.
   modelos = signal(new Map<number, { id: number; obs: string | null; itens: number }>());
   aviso = signal("");
+  tambemLayout = false; // "Salvar também como layout deste local", ao salvar a OS
   disponivel = signal(new Map<number, number>());
   pessoasOcupadas = signal(new Map<number, string>());
   veiculosOcupados = signal(new Map<number, string>());
@@ -266,23 +267,26 @@ export class OsFormComponent {
     if (!confirm(`${acao} de ${local.nome} (${empresa}) com o material e as observações desta OS?`)) return;
     try {
       const conn = await db;
-      await conn.transacao(async (tx) => {
-        const [m] = await tx.select<{ id: number }[]>("SELECT id FROM modelos WHERE marca = $1 AND local_id = $2", [this.marca, local.id]);
-        let id = m?.id;
-        if (id) {
-          await tx.execute("UPDATE modelos SET obs = $1, atualizado_em = CURRENT_TIMESTAMP WHERE id = $2", [nulo(o.obs), id]);
-          await tx.execute("DELETE FROM modelo_itens WHERE modelo_id = $1", [id]);
-        } else {
-          id = (await tx.execute("INSERT INTO modelos (marca, local_id, obs) VALUES ($1, $2, $3)", [this.marca, local.id, nulo(o.obs)])).lastInsertId;
-        }
-        for (const i of this.itens()) {
-          await tx.execute("INSERT INTO modelo_itens (modelo_id, equipamento_id, qtd) VALUES ($1, $2, $3)", [id, i.equipamento_id, Number(i.qtd)]);
-        }
-      });
+      await conn.transacao((tx) => this.gravarLayout(tx, local.id, o));
       await this.carregarModelos(conn);
       this.aviso.set(`Layout de ${local.nome} (${empresa}) salvo com ${this.itens().length} itens.`);
     } catch (e) {
       this.erro.set(`Erro ao salvar o layout: ${e}`);
+    }
+  }
+
+  // Layout do local = material e observações desta OS (substitui o anterior). Chamar dentro de uma transação.
+  private async gravarLayout(tx: Conexao, localId: number, o: Cabecalho) {
+    const [m] = await tx.select<{ id: number }[]>("SELECT id FROM modelos WHERE marca = $1 AND local_id = $2", [this.marca, localId]);
+    let id = m?.id;
+    if (id) {
+      await tx.execute("UPDATE modelos SET obs = $1, atualizado_em = CURRENT_TIMESTAMP WHERE id = $2", [nulo(o.obs), id]);
+      await tx.execute("DELETE FROM modelo_itens WHERE modelo_id = $1", [id]);
+    } else {
+      id = (await tx.execute("INSERT INTO modelos (marca, local_id, obs) VALUES ($1, $2, $3)", [this.marca, localId, nulo(o.obs)])).lastInsertId;
+    }
+    for (const i of this.itens()) {
+      await tx.execute("INSERT INTO modelo_itens (modelo_id, equipamento_id, qtd) VALUES ($1, $2, $3)", [id, i.equipamento_id, Number(i.qtd)]);
     }
   }
 
@@ -378,7 +382,10 @@ export class OsFormComponent {
         await this.atualizarDisponibilidade(tx);
         const conflitos = this.conflitos(o);
         if (conflitos.length) throw new Conflito(`Não dá para salvar — conflito no período: ${conflitos.join("; ")}.`);
-        return this.gravar(tx, o);
+        const id = await this.gravar(tx, o);
+        const local = this.localDaOs();
+        if (this.tambemLayout && local && this.itens().length) await this.gravarLayout(tx, local.id, o);
+        return id;
       });
       this.router.navigate(imprimir ? ["/", this.marca, "os", id, "imprimir"] : ["/", this.marca, "os"]);
     } catch (e) {

@@ -256,6 +256,12 @@
         <p class="ok" role="status">{{ aviso() }}</p>
       }
       <div class="acoes rodape-form">
+        @if (localDaOs(); as l) {
+          <label class="check salvar-layout">
+            <input type="checkbox" name="tambem_layout" [(ngModel)]="tambemLayout" />
+            {{ modeloDoLocal() ? "Atualizar também o layout de" : "Salvar também como layout de" }} {{ l.nome }}
+          </label>
+        }
         <a class="botao secundario" [routerLink]="['/', marca, 'os']">Cancelar</a>
         <button type="button" class="secundario" [disabled]="salvando()" (click)="salvar(true)">Salvar e imprimir</button>
         <button type="submit" [disabled]="salvando()">{{ salvando() ? "Salvando…" : "Salvar OS" }}</button>

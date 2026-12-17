@@ -283,6 +283,8 @@ tr.falta td:first-child { border-left: 3px solid var(--perigo); }
 }
 .modelo-barra span { flex: 1; }
 .ok { color: hsl(140 45% 25%); font-weight: 600; }
+.rodape-form { align-items: center; flex-wrap: wrap; }
+.rodape-form .salvar-layout { margin: 0 auto 0 0; font-weight: 500; }
 .retorno-topo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
 .retorno-topo button { white-space: nowrap; flex-shrink: 0; }
 /* Tabelas largas dentro do cartão rolam no próprio cartão em vez de vazar. */
