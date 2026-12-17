@@ -1,5 +1,6 @@
 import { Routes } from "@angular/router";
 import { EquipamentosComponent } from "./equipamentos/equipamentos.component";
+import { LocaisComponent } from "./locais/locais.component";
 import { OsFormComponent } from "./os/os-form.component";
 import { OsListaComponent } from "./os/os-lista.component";
 import { PessoasComponent } from "./pessoas/pessoas.component";
@@ -25,4 +26,5 @@ export const routes: Routes = [
 
   { path: "veiculos", component: VeiculosComponent },
   { path: "pessoas", component: PessoasComponent },
+  { path: "locais", component: LocaisComponent },
 ];

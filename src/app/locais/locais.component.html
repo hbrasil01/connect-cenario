@@ -1,0 +1,125 @@
+<section>
+  <header class="topo">
+    <div>
+      <h1>Locais</h1>
+      <p class="sub">{{ locais().length }} espaços de casamento e casas de festa</p>
+    </div>
+    <button type="button" (click)="novo()">+ Novo local</button>
+  </header>
+
+  @if (editando(); as l) {
+    <form class="cartao largo" (ngSubmit)="salvar()">
+      <h2>{{ l.id ? "Editar local" : "Novo local" }}</h2>
+      <div class="grade">
+        <label>Nome <input name="nome" [(ngModel)]="l.nome" required /></label>
+        <label>
+          Tipo
+          <input name="tipo" [(ngModel)]="l.tipo" list="lista-tipos" placeholder="Ex.: fazenda, salão, pousada" />
+        </label>
+        <label>Cidade <input name="cidade" [(ngModel)]="l.cidade" list="lista-cidades" required /></label>
+        <label>Bairro / distrito <input name="bairro" [(ngModel)]="l.bairro" placeholder="Ex.: Itaipava" /></label>
+        <label class="inteiro">Endereço <input name="endereco" [(ngModel)]="l.endereco" /></label>
+        <label>Telefone <input name="telefone" type="tel" [(ngModel)]="l.telefone" /></label>
+        <label>E-mail <input name="email" type="email" [(ngModel)]="l.email" /></label>
+        <label>Capacidade <input name="capacidade" [(ngModel)]="l.capacidade" placeholder="Ex.: 50 a 300" /></label>
+        <label>Fonte <input name="fonte" [(ngModel)]="l.fonte" placeholder="Site ou documento de origem" /></label>
+        <label class="inteiro">Observação <input name="obs" [(ngModel)]="l.obs" /></label>
+        <label class="check">
+          <input name="confirmar" type="checkbox" [(ngModel)]="l.confirmar" />
+          Dados ainda a conferir
+        </label>
+      </div>
+      <datalist id="lista-tipos">
+        @for (t of tipos(); track t) {
+          <option [value]="t"></option>
+        }
+      </datalist>
+      <datalist id="lista-cidades">
+        @for (c of cidades(); track c) {
+          <option [value]="c"></option>
+        }
+      </datalist>
+      @if (erro()) {
+        <p class="erro" role="alert">{{ erro() }}</p>
+      }
+      <div class="acoes">
+        <button type="submit">Salvar</button>
+        <button type="button" class="secundario" (click)="editando.set(null)">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="filtros">
+    <label class="busca">
+      Buscar
+      <input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Nome, bairro, endereço, telefone" />
+    </label>
+    <label>
+      Cidade
+      <select [ngModel]="cidade()" (ngModelChange)="cidade.set($event)">
+        <option value="">Todas</option>
+        @for (c of cidades(); track c) {
+          <option [value]="c">{{ c }}</option>
+        }
+      </select>
+    </label>
+    <label class="check">
+      <input type="checkbox" [ngModel]="soConferir()" (ngModelChange)="soConferir.set($event)" />
+      Só a conferir
+    </label>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Nome</th>
+        <th>Tipo</th>
+        <th>Cidade / bairro</th>
+        <th>Endereço</th>
+        <th>Contato</th>
+        <th>Capacidade</th>
+        <th><span class="sr-only">Ações</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of filtrados(); track item.id) {
+        <tr>
+          <td>
+            {{ item.nome }}
+            @if (item.confirmar) {
+              <span class="status" data-status="aberta" title="Dados ainda não conferidos">a conferir</span>
+            }
+            @if (item.obs) {
+              <br /><small class="aviso">{{ item.obs }}</small>
+            }
+          </td>
+          <td>{{ item.tipo ?? "—" }}</td>
+          <td>{{ item.cidade }}{{ item.bairro ? " · " + item.bairro : "" }}</td>
+          <td>{{ item.endereco ?? "—" }}</td>
+          <td>
+            {{ item.telefone ?? "" }}
+            @if (item.email) {
+              <br /><small>{{ item.email }}</small>
+            }
+            @if (!item.telefone && !item.email) {
+              @if (ehUrl(item.fonte)) {
+                <a [href]="item.fonte" (click)="$event.preventDefault(); abrir(item.fonte!)">ver anúncio</a>
+              } @else {
+                —
+              }
+            }
+          </td>
+          <td>{{ item.capacidade ?? "—" }}</td>
+          <td class="acoes">
+            <button type="button" class="secundario" (click)="editar(item)">Editar</button>
+            <button type="button" class="perigo" (click)="excluir(item)">Excluir</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="7">Nenhum local {{ busca() || cidade() || soConferir() ? "encontrado" : "cadastrado" }}.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

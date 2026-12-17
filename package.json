@@ -10,7 +10,8 @@
     "tauri": "tauri",
     "test": "node --test tests/",
     "migrar": "node scripts/migrar.ts",
-    "conferir": "node scripts/conferir-turso.ts"
+    "conferir": "node scripts/conferir-turso.ts",
+    "importar-locais": "node scripts/importar-locais.ts"
   },
   "private": true,
   "dependencies": {

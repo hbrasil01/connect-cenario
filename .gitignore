@@ -40,6 +40,9 @@ testem.log
 # Chave do banco Turso: nunca vai para o git
 /src/app/config.local.ts
 
+# Listas de prospecção (locais, contatos): fora do repositório público
+/dados/
+
 # System files
 .DS_Store
 Thumbs.db
