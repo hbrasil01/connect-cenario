@@ -16,7 +16,15 @@
         <div class="grade">
           <label>Cliente <input name="cliente" [(ngModel)]="o.cliente" required /></label>
           <label>Contato <input name="contato" [(ngModel)]="o.contato" placeholder="Nome e telefone" /></label>
-          <label class="inteiro">Local <input name="local" [(ngModel)]="o.local" placeholder="Endereço completo" /></label>
+          <label class="inteiro">
+            Local
+            <input name="local" [(ngModel)]="o.local" list="lista-locais" placeholder="Comece a digitar o nome do local (ex.: Quinta do Bosque)" />
+          </label>
+          <datalist id="lista-locais">
+            @for (l of locais(); track l) {
+              <option [value]="l"></option>
+            }
+          </datalist>
           <label>
             Data do evento
             <input name="data_evento" type="date" [(ngModel)]="o.data_evento" (ngModelChange)="atualizarDisponibilidade()" required />

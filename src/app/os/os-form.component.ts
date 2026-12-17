@@ -68,6 +68,8 @@ export class OsFormComponent {
   equipamentos = signal<Equip[]>([]);
   pessoas = signal<Pessoa[]>([]);
   veiculos = signal<Veiculo[]>([]);
+  // Sugestões do campo Local: "Nome – endereço, bairro, cidade" do cadastro de Locais (o campo continua livre).
+  locais = signal<string[]>([]);
   disponivel = signal(new Map<number, number>());
   pessoasOcupadas = signal(new Map<number, string>());
   veiculosOcupados = signal(new Map<number, string>());
@@ -113,6 +115,10 @@ export class OsFormComponent {
     this.equipamentos.set(equipamentos);
     this.pessoas.set(pessoas);
     this.veiculos.set(veiculos);
+    const locais = await conn.select<{ nome: string; endereco: string | null; bairro: string | null; cidade: string }[]>(
+      "SELECT nome, endereco, bairro, cidade FROM locais ORDER BY nome",
+    );
+    this.locais.set(locais.map((l) => `${l.nome} – ${[l.endereco, l.bairro, l.cidade].filter(Boolean).join(", ")}`));
 
     const id = Number(this.rota.paramMap.get("id") ?? 0);
     if (!id) {
