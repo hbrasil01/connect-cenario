@@ -3,7 +3,7 @@
 // Uso: npm run conferir
 import { createClient } from "@libsql/client/web";
 import { adaptar } from "../src/app/banco.ts";
-import { TURSO } from "../src/app/config.local.ts";
+import { TURSO } from "./alvo.ts";
 
 const db = adaptar(createClient(TURSO));
 const inicio = Date.now();

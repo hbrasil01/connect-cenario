@@ -3,9 +3,9 @@
 // Uso: node scripts/importar-locais.ts [arquivo.csv]
 import { createClient } from "@libsql/client/web";
 import { readFileSync } from "node:fs";
-import { TURSO } from "../src/app/config.local.ts";
+import { args, TURSO } from "./alvo.ts";
 
-const arquivo = process.argv[2] ?? new URL("../dados/locais.csv", import.meta.url);
+const arquivo = args[0] ?? new URL("../dados/locais.csv", import.meta.url);
 const [cabecalho, ...linhas] = readFileSync(arquivo, "utf8").replace(/^﻿/, "").split(/\r?\n/).filter((l) => l.trim());
 const colunas = cabecalho.split(";");
 const esperado = ["nome", "tipo", "cidade", "bairro", "endereco", "telefone", "email", "fonte", "observacao", "confirmar"];

@@ -52,7 +52,10 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "fileReplacements": [
+                { "replace": "src/app/config.local.ts", "with": "src/app/config.producao.ts" }
+              ]
             },
             "development": {
               "optimization": false,

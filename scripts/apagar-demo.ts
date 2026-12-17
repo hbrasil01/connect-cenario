@@ -2,7 +2,7 @@
 // Uso: node scripts/apagar-demo.ts [--apagar]
 import { createClient } from "@libsql/client/web";
 import { adaptar } from "../src/app/banco.ts";
-import { TURSO } from "../src/app/config.local.ts";
+import { TURSO } from "./alvo.ts";
 
 const db = adaptar(createClient(TURSO));
 const apagar = process.argv.includes("--apagar");

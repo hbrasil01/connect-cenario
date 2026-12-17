@@ -37,8 +37,9 @@ yarn-error.log
 testem.log
 /typings
 
-# Chave do banco Turso: nunca vai para o git
+# Chaves dos bancos Turso (teste e produção): nunca vão para o git
 /src/app/config.local.ts
+/src/app/config.producao.ts
 
 # Listas de prospecção (locais, contatos): fora do repositório público
 /dados/

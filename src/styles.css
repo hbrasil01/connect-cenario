@@ -72,6 +72,14 @@ app-root { display: flex; min-height: 100vh; }
 }
 .grupo-connect { color: var(--prata); }
 .grupo-cenario { color: var(--champagne); font-family: var(--serifa); font-size: 1rem; letter-spacing: 0.05em; text-transform: none; }
+.marca-sub {
+  display: block;
+  font-family: var(--titulo-sans);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  color: var(--prata);
+  margin-top: 0.15rem;
+}
 .menu a {
   font-family: var(--titulo-sans);
   font-size: 0.95rem;
@@ -239,5 +247,23 @@ tr.falta td:first-child { border-left: 3px solid var(--perigo); }
 .metrica { background: var(--noite); color: var(--marfim); border-radius: 8px; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .metrica span { font-family: var(--titulo-sans); font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--prata); }
 .metrica strong { font-family: var(--serifa); font-size: 2rem; font-weight: 500; color: var(--champagne); }
+
+/* Faixa de aviso no topo do conteúdo (ex.: sem internet) */
+.faixa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1.1rem;
+  border-radius: 8px;
+  margin-bottom: 1.25rem;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.faixa-erro { background: hsl(0 70% 95%); border: 1px solid var(--perigo); color: hsl(0 60% 25%); }
+.faixa button { white-space: nowrap; flex-shrink: 0; }
+.faixa-erro button { background: var(--perigo); border-color: var(--perigo); }
+.faixa-ok { background: hsl(140 30% 92%); border: 1px solid hsl(140 35% 45%); color: hsl(140 45% 20%); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

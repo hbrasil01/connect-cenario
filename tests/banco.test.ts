@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@libsql/client";
-import { adaptar } from "../src/app/banco.ts";
+import { adaptar, ehErroDeRede, vigiar } from "../src/app/banco.ts";
 
 async function banco() {
   const b = adaptar(createClient({ url: ":memory:" }));
@@ -54,4 +54,37 @@ test("transação: desfaz tudo quando dá erro no meio (OS não fica pela metade
     /conflito/,
   );
   assert.equal((await b.select<any[]>("SELECT * FROM t")).length, 0);
+});
+
+test("erro de rede: sem internet e servidor fora contam; dado e configuração não", () => {
+  assert.equal(ehErroDeRede(new TypeError("Failed to fetch")), true, "WebView2 sem internet");
+  assert.equal(ehErroDeRede(new TypeError("fetch failed")), true, "Node sem internet");
+  assert.equal(ehErroDeRede(new Error("SERVER_ERROR: Server returned HTTP status 503")), true, "servidor fora");
+  assert.equal(ehErroDeRede(new Error("SERVER_ERROR: Server returned HTTP status 404")), false, "URL errada é configuração");
+  assert.equal(ehErroDeRede(new Error("SERVER_ERROR: Server returned HTTP status 401")), false, "token errado é configuração");
+  assert.equal(ehErroDeRede(new Error("UNIQUE constraint failed: veiculos.placa")), false, "erro de dado");
+  assert.equal(ehErroDeRede(new TypeError("x is not a function")), false, "bug de código não é rede");
+});
+
+test("vigiar: avisa queda de rede, limpa quando volta, e repassa o erro", async () => {
+  const real = await banco();
+  let online = true;
+  let falhar = false;
+  // Banco que falha como se a internet tivesse caído quando `falhar` = true.
+  const instavel = {
+    ...real,
+    select: <T>(sql: string, p?: any[]) => (falhar ? Promise.reject(new TypeError("Failed to fetch")) : real.select<T>(sql, p)),
+  };
+  const b = vigiar(instavel, (ok) => (online = ok));
+
+  falhar = true;
+  await assert.rejects(b.select("SELECT 1"), /Failed to fetch/, "o erro continua chegando na tela");
+  assert.equal(online, false, "caiu: aviso aparece");
+
+  falhar = false;
+  await b.select("SELECT 1");
+  assert.equal(online, true, "voltou: aviso some");
+
+  await assert.rejects(b.execute("INSERT INTO nao_existe VALUES (1)"));
+  assert.equal(online, true, "erro de SQL não liga o aviso de internet");
 });

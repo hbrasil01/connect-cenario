@@ -1,14 +1,13 @@
 // Aplica as migrations (src-tauri/migrations/*.sql) que ainda não rodaram no banco Turso.
-// Uso:  npm run migrar              -> banco de src/app/config.local.ts
+// Uso:  npm run migrar                       -> banco de TESTE (config.local.ts)
+//       npm run migrar -- --producao          -> banco de PRODUÇÃO (config.producao.ts)
 //       node scripts/migrar.ts file:teste.db  -> arquivo local (testes)
 import { createClient } from "@libsql/client";
 import { readdirSync, readFileSync } from "node:fs";
+import { args, TURSO } from "./alvo.ts";
 
 const pasta = new URL("../src-tauri/migrations/", import.meta.url);
-const destino = process.argv[2];
-const cliente = destino
-  ? createClient({ url: destino })
-  : createClient((await import("../src/app/config.local.ts")).TURSO);
+const cliente = args[0] ? createClient({ url: args[0] }) : createClient(TURSO);
 
 await cliente.execute("CREATE TABLE IF NOT EXISTS _migracoes (versao INTEGER PRIMARY KEY, aplicada_em TEXT DEFAULT CURRENT_TIMESTAMP)");
 const feitas = new Set((await cliente.execute("SELECT versao FROM _migracoes")).rows.map((r) => Number(r[0])));

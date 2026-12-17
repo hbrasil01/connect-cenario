@@ -2,6 +2,7 @@
   <p class="marca">
     <span class="marca-connect">connect</span>
     <span class="marca-cenario">Cenário</span>
+    <span class="marca-sub">Iluminação &amp; Aéreos</span>
   </p>
 
   <p class="grupo grupo-connect">Connect</p>
@@ -20,5 +21,21 @@
 </nav>
 
 <main>
+  @if (semConexao()) {
+    <div class="faixa faixa-erro" role="alert">
+      <div>
+        <strong>Sem conexão com o banco de dados.</strong>
+        Verifique a internet. Nada foi perdido: os dados ficam guardados na nuvem.
+      </div>
+      <button type="button" (click)="tentarDeNovo()" [disabled]="tentando()">
+        {{ tentando() ? "Tentando…" : "Tentar de novo" }}
+      </button>
+    </div>
+  } @else if (voltou()) {
+    <div class="faixa faixa-ok" role="status">
+      <div><strong>Conexão de volta.</strong> Se você estava salvando, clique em Salvar de novo.</div>
+      <button type="button" class="secundario" (click)="voltou.set(false)">Ok</button>
+    </div>
+  }
   <router-outlet />
 </main>
