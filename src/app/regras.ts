@@ -3,9 +3,11 @@
 // Sem imports: o teste (tests/regras.test.ts) carrega este arquivo direto no Node.
 
 // Período de uma OS, em texto AAAA-MM-DDTHH:MM (compara em ordem alfabética = cronológica):
-// da saída do galpão até o retorno previsto. Sem horário de saída: começa 00:00. Sem retorno: termina 23:59 do dia.
-const inicio = (o: string) => `(${o}.data_evento || 'T' || COALESCE(${o}.hora_saida, '00:00'))`;
-const fim = (o: string) => `COALESCE(${o}.retorno_previsto, ${o}.data_evento || 'T23:59')`;
+// do dia da montagem (hora de saída do galpão, ou 00:00) até 23:59 do dia da desmontagem.
+// Sem hora de retorno de propósito: imprevistos acontecem; segura o dia inteiro. Vazias = o próprio dia do evento.
+const inicio = (o: string) =>
+  `(COALESCE(${o}.data_montagem, ${o}.data_evento) || 'T' || COALESCE(${o}.hora_saida, '00:00'))`;
+const fim = (o: string) => `(COALESCE(${o}.data_desmontagem, ${o}.data_evento) || 'T23:59')`;
 
 // Parâmetros de todas as consultas: $1 = id da OS sendo editada (0 se nova), $2 = início, $3 = fim do período pedido.
 // OS que já voltou não ocupa nada. Dois períodos se cruzam quando um começa antes do outro terminar.
@@ -43,9 +45,14 @@ FROM os o JOIN os_itens oi ON oi.os_id = o.id
 WHERE oi.equipamento_id = $1 AND o.status <> 'voltou'`;
 
 /** Mesmo período que o SQL calcula, a partir dos campos do formulário. */
-export function periodoOs(o: { data_evento: string; hora_saida: string; retorno_previsto: string }) {
+export function periodoOs(o: {
+  data_evento: string;
+  data_montagem: string;
+  data_desmontagem: string;
+  hora_saida: string;
+}) {
   return {
-    inicio: `${o.data_evento}T${o.hora_saida || "00:00"}`,
-    fim: o.retorno_previsto || `${o.data_evento}T23:59`,
+    inicio: `${o.data_montagem || o.data_evento}T${o.hora_saida || "00:00"}`,
+    fim: `${o.data_desmontagem || o.data_evento}T23:59`,
   };
 }

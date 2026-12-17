@@ -38,9 +38,9 @@ await db.transacao(async (tx) => {
     );
   }
   const os1 = await ins(
-    `INSERT INTO os (cliente, contato, local, data_evento, hora_saida, hora_montagem, hora_evento, retorno_previsto, marca, dj_rafael, cache_rafael_centavos)
-     VALUES ($1,$2,$3,$4,'14:00','15:30','19:00',$5,'connect',1,500000)`,
-    ["DEMO Casamento Ana e Pedro", "Ana · (21) 98888-0000", "Fazenda Vale Imperial – Estrada Retiro das Pedras, 191, Pedro do Rio", dia(16), `${dia(17)}T03:00`],
+    `INSERT INTO os (cliente, contato, local, data_evento, data_montagem, hora_saida, hora_evento, data_desmontagem, marca, dj_rafael, cache_rafael_centavos)
+     VALUES ($1,$2,$3,$4,$4,'14:00','19:00',$5,'connect',1,500000)`,
+    ["DEMO Casamento Ana e Pedro", "Ana · (21) 98888-0000", "Fazenda Vale Imperial – Estrada Retiro das Pedras, 191, Pedro do Rio", dia(16), dia(17)],
   );
   for (const [k, q] of [["Caixa ativa", 4], ["Subwoofer", 2], ["Microfone sem fio", 2], ["Pedestal de caixa", 4], ["Gerador", 1], ["Cabo de gerador 30 m", 2]] as const) {
     await tx.execute("INSERT INTO os_itens (os_id, equipamento_id, qtd) VALUES ($1,$2,$3)", [os1, e[k], q]);
@@ -51,9 +51,9 @@ await db.transacao(async (tx) => {
   await tx.execute("INSERT INTO os_equipe (os_id, pessoa_id, funcao, valor_pago_centavos) VALUES ($1,$2,'Montagem',15000)", [os1, p["Carlos Lima"]]);
 
   const os2 = await ins(
-    `INSERT INTO os (cliente, contato, local, data_evento, hora_saida, hora_montagem, hora_evento, retorno_previsto, marca)
-     VALUES ($1,$2,$3,$4,'09:00','10:00','19:00',$5,'cenario')`,
-    ["DEMO Casamento Ana e Pedro", "Ana · (21) 98888-0000", "Fazenda Vale Imperial – Estrada Retiro das Pedras, 191, Pedro do Rio", dia(16), `${dia(17)}T05:00`],
+    `INSERT INTO os (cliente, contato, local, data_evento, data_montagem, hora_saida, hora_evento, data_desmontagem, marca)
+     VALUES ($1,$2,$3,$4,$6,'09:00','19:00',$5,'cenario')`,
+    ["DEMO Casamento Ana e Pedro", "Ana · (21) 98888-0000", "Fazenda Vale Imperial – Estrada Retiro das Pedras, 191, Pedro do Rio", dia(16), dia(17), dia(15)],
   );
   for (const [k, q] of [["Lustre gota G 80 cm", 3], ["Lustre gota P 40 cm", 6], ["Cortina 3×6 m", 8], ["Mesa imperial 2,40 m", 4]] as const) {
     await tx.execute("INSERT INTO os_itens (os_id, equipamento_id, qtd) VALUES ($1,$2,$3)", [os2, e[k], q]);
@@ -62,9 +62,9 @@ await db.transacao(async (tx) => {
   await tx.execute("INSERT INTO os_equipe (os_id, pessoa_id, funcao, valor_pago_centavos) VALUES ($1,$2,'Cenografia',18000)", [os2, p["Maria Souza"]]);
 
   const os3 = await ins(
-    `INSERT INTO os (cliente, local, data_evento, hora_saida, hora_evento, retorno_previsto, marca, dj_rafael, cache_rafael_centavos, cache_rafael_recebido)
+    `INSERT INTO os (cliente, local, data_evento, hora_saida, hora_evento, data_desmontagem, marca, dj_rafael, cache_rafael_centavos, cache_rafael_recebido)
      VALUES ($1,$2,$3,'16:00','20:00',$4,'connect',1,450000,1)`,
-    ["DEMO Casamento Bia e Caio", "Castelo de Itaipava – BR-040, km 56", dia(30), `${dia(31)}T04:00`],
+    ["DEMO Casamento Bia e Caio", "Castelo de Itaipava – BR-040, km 56", dia(30), dia(31)],
   );
   await tx.execute("INSERT INTO os_itens (os_id, equipamento_id, qtd) VALUES ($1,$2,$3)", [os3, e["Caixa ativa"], 4]);
   await tx.execute("INSERT INTO os_veiculos (os_id, veiculo_id) VALUES ($1,$2)", [os3, v["Fiorino"]]);

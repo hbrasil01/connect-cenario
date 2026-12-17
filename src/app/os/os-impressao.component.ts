@@ -9,9 +9,9 @@ interface Cabecalho {
   local: string | null;
   data_evento: string;
   hora_saida: string | null;
-  hora_montagem: string | null;
+  data_montagem: string | null;
+  data_desmontagem: string | null;
   hora_evento: string | null;
-  retorno_previsto: string | null;
   status: string;
   obs: string | null;
   dj_rafael: number;

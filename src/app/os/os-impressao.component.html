@@ -28,13 +28,12 @@
         <div><span class="r">Cliente</span>{{ o.cliente }}</div>
         <div><span class="r">Contato</span>{{ o.contato ?? "—" }}</div>
         <div class="inteiro"><span class="r">Local</span>{{ o.local ?? "—" }}</div>
-        <div><span class="r">Saída do galpão</span>{{ o.hora_saida ?? "—" }}</div>
-        <div><span class="r">Montagem</span>{{ o.hora_montagem ?? "—" }}</div>
-        <div><span class="r">Início do evento</span>{{ o.hora_evento ?? "—" }}</div>
         <div>
-          <span class="r">Retorno previsto</span>
-          {{ o.retorno_previsto ? dataBR(o.retorno_previsto) + " " + o.retorno_previsto.slice(11, 16) : "—" }}
+          <span class="r">Montagem · saída do galpão</span>
+          {{ dataBR(o.data_montagem ?? o.data_evento) }} · {{ o.hora_saida ?? "—" }}
         </div>
+        <div><span class="r">Evento · início</span>{{ dataBR(o.data_evento) }} · {{ o.hora_evento ?? "—" }}</div>
+        <div><span class="r">Desmontagem prevista</span>{{ dataBR(o.data_desmontagem ?? o.data_evento) }}</div>
         @if (marca === "connect" && o.dj_rafael) {
           <div class="inteiro"><span class="r">DJ</span>Rafael Justen</div>
         }

@@ -17,10 +17,10 @@ interface Cabecalho {
   contato: string;
   local: string;
   data_evento: string;
-  hora_saida: string;
-  hora_montagem: string;
+  data_montagem: string; // AAAA-MM-DD; vazio = dia do evento
+  data_desmontagem: string; // AAAA-MM-DD; vazio = dia do evento
+  hora_saida: string; // no dia da montagem
   hora_evento: string;
-  retorno_previsto: string; // AAAA-MM-DDTHH:MM (datetime-local)
   status: string;
   obs: string;
   dj_rafael: boolean;
@@ -123,8 +123,8 @@ export class OsFormComponent {
     const id = Number(this.rota.paramMap.get("id") ?? 0);
     if (!id) {
       this.os.set({
-        id: 0, cliente: "", contato: "", local: "", data_evento: "", hora_saida: "", hora_montagem: "",
-        hora_evento: "", retorno_previsto: "", status: "aberta", obs: "",
+        id: 0, cliente: "", contato: "", local: "", data_evento: "", data_montagem: "", data_desmontagem: "", hora_saida: "",
+        hora_evento: "", status: "aberta", obs: "",
         dj_rafael: false, cache: null, cache_rafael_recebido: false,
       });
       return;
@@ -137,8 +137,9 @@ export class OsFormComponent {
     }
     this.os.set({
       id: o.id, cliente: o.cliente, contato: txt(o.contato), local: txt(o.local), data_evento: o.data_evento,
-      hora_saida: txt(o.hora_saida), hora_montagem: txt(o.hora_montagem), hora_evento: txt(o.hora_evento),
-      retorno_previsto: txt(o.retorno_previsto), status: o.status, obs: txt(o.obs),
+      data_montagem: txt(o.data_montagem), data_desmontagem: txt(o.data_desmontagem),
+      hora_saida: txt(o.hora_saida), hora_evento: txt(o.hora_evento),
+      status: o.status, obs: txt(o.obs),
       dj_rafael: !!o.dj_rafael, cache: o.cache_rafael_centavos == null ? null : o.cache_rafael_centavos / 100,
       cache_rafael_recebido: !!o.cache_rafael_recebido,
     });
@@ -248,6 +249,8 @@ export class OsFormComponent {
   private validar(o: Cabecalho): string {
     if (!o.cliente.trim()) return "Informe o cliente.";
     if (!o.data_evento) return "Informe a data do evento.";
+    if (o.data_montagem && o.data_montagem > o.data_evento) return "A montagem não pode ser depois do dia do evento.";
+    if (o.data_desmontagem && o.data_desmontagem < o.data_evento) return "A desmontagem não pode ser antes do dia do evento.";
     const { inicio, fim } = periodoOs(o);
     if (fim <= inicio) return "O retorno previsto precisa ser depois da saída.";
     for (const i of this.itens()) {
@@ -327,22 +330,22 @@ export class OsFormComponent {
   private async gravar(conn: Conexao, o: Cabecalho) {
     const rafael = this.marca === "connect" && o.dj_rafael;
     const cab = [
-      o.cliente.trim(), nulo(o.contato), nulo(o.local), o.data_evento, nulo(o.hora_saida), nulo(o.hora_montagem),
-      nulo(o.hora_evento), nulo(o.retorno_previsto), o.status, nulo(o.obs),
+      o.cliente.trim(), nulo(o.contato), nulo(o.local), o.data_evento, nulo(o.data_montagem), nulo(o.data_desmontagem),
+      nulo(o.hora_saida), nulo(o.hora_evento), o.status, nulo(o.obs),
       rafael ? 1 : 0, rafael ? paraCentavos(o.cache) : null, rafael && o.cache_rafael_recebido ? 1 : 0,
     ];
     let id = o.id;
     if (id) {
       await conn.execute(
-        `UPDATE os SET cliente=$1, contato=$2, local=$3, data_evento=$4, hora_saida=$5, hora_montagem=$6,
-         hora_evento=$7, retorno_previsto=$8, status=$9, obs=$10, dj_rafael=$11, cache_rafael_centavos=$12,
-         cache_rafael_recebido=$13 WHERE id=$14`,
+        `UPDATE os SET cliente=$1, contato=$2, local=$3, data_evento=$4, data_montagem=$5, data_desmontagem=$6,
+         hora_saida=$7, hora_evento=$8, status=$9, obs=$10, dj_rafael=$11,
+         cache_rafael_centavos=$12, cache_rafael_recebido=$13 WHERE id=$14`,
         [...cab, id],
       );
     } else {
       const r = await conn.execute(
-        `INSERT INTO os (cliente, contato, local, data_evento, hora_saida, hora_montagem, hora_evento,
-         retorno_previsto, status, obs, dj_rafael, cache_rafael_centavos, cache_rafael_recebido, marca)
+        `INSERT INTO os (cliente, contato, local, data_evento, data_montagem, data_desmontagem, hora_saida, hora_evento,
+         status, obs, dj_rafael, cache_rafael_centavos, cache_rafael_recebido, marca)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
         [...cab, this.marca],
       );

@@ -26,19 +26,22 @@
             }
           </datalist>
           <label>
+            Data da montagem
+            <input name="data_montagem" type="date" [max]="o.data_evento" [(ngModel)]="o.data_montagem" (ngModelChange)="atualizarDisponibilidade()" />
+          </label>
+          <label>
+            Saída do galpão (dia da montagem)
+            <input name="hora_saida" type="time" [(ngModel)]="o.hora_saida" (ngModelChange)="atualizarDisponibilidade()" />
+          </label>
+          <label>
             Data do evento
             <input name="data_evento" type="date" [(ngModel)]="o.data_evento" (ngModelChange)="atualizarDisponibilidade()" required />
           </label>
-          <label>
-            Retorno previsto
-            <input name="retorno_previsto" type="datetime-local" [(ngModel)]="o.retorno_previsto" (ngModelChange)="atualizarDisponibilidade()" />
-          </label>
-          <label>
-            Saída do galpão
-            <input name="hora_saida" type="time" [(ngModel)]="o.hora_saida" (ngModelChange)="atualizarDisponibilidade()" />
-          </label>
-          <label>Montagem <input name="hora_montagem" type="time" [(ngModel)]="o.hora_montagem" /></label>
           <label>Início do evento <input name="hora_evento" type="time" [(ngModel)]="o.hora_evento" /></label>
+          <label>
+            Desmontagem prevista
+            <input name="data_desmontagem" type="date" [min]="o.data_evento" [(ngModel)]="o.data_desmontagem" (ngModelChange)="atualizarDisponibilidade()" />
+          </label>
           <label>
             Status
             <select name="status" [(ngModel)]="o.status">

@@ -25,9 +25,9 @@ function banco() {
     INSERT INTO pessoas (id, nome, tipo) VALUES (1, 'João', 'fixo'), (2, 'Maria', 'freelancer');
     INSERT INTO veiculos (id, modelo) VALUES (1, 'Hilux'), (2, 'HR');
 
-    -- OS 10 (Cenário): sáb 20/12 saída 08:00, volta dom 21/12 03:00. 2 lustres, Maria na equipe, HR com João.
-    INSERT INTO os (id, cliente, data_evento, hora_saida, retorno_previsto, marca)
-      VALUES (10, 'Ana', '2026-12-20', '08:00', '2026-12-21T03:00', 'cenario');
+    -- OS 10 (Cenário): sáb 20/12 saída 08:00, desmontagem dom 21/12 (ocupa até 23:59). 2 lustres, Maria na equipe, HR com João.
+    INSERT INTO os (id, cliente, data_evento, hora_saida, data_desmontagem, marca)
+      VALUES (10, 'Ana', '2026-12-20', '08:00', '2026-12-21', 'cenario');
     INSERT INTO os_itens (os_id, equipamento_id, qtd) VALUES (10, 1, 2);
     INSERT INTO os_equipe (os_id, pessoa_id) VALUES (10, 2);
     INSERT INTO os_veiculos (os_id, veiculo_id, motorista_id) VALUES (10, 2, 1);
@@ -51,24 +51,44 @@ const rodar = (db: DatabaseSync, sql: string, ...p: (string | number)[]) =>
 const livre = (db: DatabaseSync, osId: number, ini: string, fim: string, marca: string, item: number) =>
   rodar(db, ITEM_LIVRE_SQL, osId, ini, fim, marca).find((r) => r.id === item)?.disponivel;
 
+const sem = { data_montagem: "", data_desmontagem: "" };
+
 test("período da OS no formulário bate com o do SQL", () => {
-  assert.deepEqual(periodoOs({ data_evento: "2026-12-20", hora_saida: "08:00", retorno_previsto: "2026-12-21T03:00" }), {
+  assert.deepEqual(periodoOs({ ...sem, data_evento: "2026-12-20", hora_saida: "08:00", data_desmontagem: "2026-12-21" }), {
     inicio: "2026-12-20T08:00",
-    fim: "2026-12-21T03:00",
+    fim: "2026-12-21T23:59",
   });
-  assert.deepEqual(periodoOs({ data_evento: "2026-12-20", hora_saida: "", retorno_previsto: "" }), {
+  assert.deepEqual(periodoOs({ ...sem, data_evento: "2026-12-20", hora_saida: "" }), {
     inicio: "2026-12-20T00:00",
     fim: "2026-12-20T23:59",
   });
+  assert.deepEqual(
+    periodoOs({ data_evento: "2026-12-20", data_montagem: "2026-12-19", data_desmontagem: "2026-12-21", hora_saida: "09:00" }),
+    { inicio: "2026-12-19T09:00", fim: "2026-12-21T23:59" },
+    "montagem na véspera e desmontagem no dia seguinte",
+  );
+});
+
+test("montagem na véspera ocupa o material desde a véspera; desmontagem segura até o fim do dia", () => {
+  const db = banco();
+  // OS 20: casamento sáb 26/12, montagem sex 25/12 às 09:00, desmontagem dom 27/12. 1 lustre.
+  db.exec(`INSERT INTO os (id, cliente, data_evento, data_montagem, data_desmontagem, hora_saida, marca)
+           VALUES (20, 'Dani', '2026-12-26', '2026-12-25', '2026-12-27', '09:00', 'cenario');
+           INSERT INTO os_itens (os_id, equipamento_id, qtd) VALUES (20, 1, 1);`);
+  assert.equal(livre(db, 0, "2026-12-25T10:00", "2026-12-25T20:00", "cenario", 1), 2, "sexta (montagem) já ocupado");
+  assert.equal(livre(db, 0, "2026-12-25T07:00", "2026-12-25T08:59", "cenario", 1), 3, "sexta antes da saída: livre");
+  assert.equal(livre(db, 0, "2026-12-27T20:00", "2026-12-27T22:00", "cenario", 1), 2, "domingo (desmontagem) ainda ocupado");
+  assert.equal(livre(db, 0, "2026-12-28T08:00", "2026-12-28T18:00", "cenario", 1), 3, "segunda: livre");
 });
 
 test("estoque: não sai mais do que tem no período", () => {
   const db = banco();
   assert.equal(livre(db, 0, "2026-12-20T10:00", "2026-12-20T23:00", "cenario", 1), 1, "3 lustres - 2 da OS 10");
-  assert.equal(livre(db, 0, "2026-12-21T02:00", "2026-12-21T05:00", "cenario", 1), 1, "antes do retorno das 03:00");
-  assert.equal(livre(db, 0, "2026-12-21T14:00", "2026-12-21T23:00", "cenario", 1), 3, "domingo à tarde já voltou");
+  assert.equal(livre(db, 0, "2026-12-21T02:00", "2026-12-21T05:00", "cenario", 1), 1, "domingo de madrugada: desmontagem, ainda ocupado");
+  assert.equal(livre(db, 0, "2026-12-21T14:00", "2026-12-21T23:00", "cenario", 1), 1, "domingo à tarde: ainda é o dia da desmontagem");
+  assert.equal(livre(db, 0, "2026-12-22T08:00", "2026-12-22T18:00", "cenario", 1), 3, "segunda: livre");
   assert.equal(livre(db, 0, "2026-12-20T00:00", "2026-12-20T07:59", "cenario", 1), 3, "antes da saída das 08:00");
-  assert.equal(livre(db, 10, "2026-12-20T08:00", "2026-12-21T03:00", "cenario", 1), 3, "a OS não conta contra si mesma");
+  assert.equal(livre(db, 10, "2026-12-20T08:00", "2026-12-21T23:59", "cenario", 1), 3, "a OS não conta contra si mesma");
   assert.equal(livre(db, 0, "2026-12-20T10:00", "2026-12-20T23:00", "connect", 1), undefined, "estoque da outra empresa não aparece");
 });
 
