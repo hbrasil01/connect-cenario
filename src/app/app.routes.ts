@@ -2,6 +2,7 @@ import { Routes } from "@angular/router";
 import { EquipamentosComponent } from "./equipamentos/equipamentos.component";
 import { LocaisComponent } from "./locais/locais.component";
 import { OsFormComponent } from "./os/os-form.component";
+import { OsImpressaoComponent } from "./os/os-impressao.component";
 import { OsListaComponent } from "./os/os-lista.component";
 import { PessoasComponent } from "./pessoas/pessoas.component";
 import { RafaelComponent } from "./rafael/rafael.component";
@@ -16,12 +17,14 @@ export const routes: Routes = [
   { path: "connect/os", component: OsListaComponent, data: connect },
   { path: "connect/os/nova", component: OsFormComponent, data: connect },
   { path: "connect/os/:id", component: OsFormComponent, data: connect },
+  { path: "connect/os/:id/imprimir", component: OsImpressaoComponent, data: connect },
   { path: "connect/rafael", component: RafaelComponent },
   { path: "connect/equipamentos", component: EquipamentosComponent, data: connect },
 
   { path: "cenario/os", component: OsListaComponent, data: cenario },
   { path: "cenario/os/nova", component: OsFormComponent, data: cenario },
   { path: "cenario/os/:id", component: OsFormComponent, data: cenario },
+  { path: "cenario/os/:id/imprimir", component: OsImpressaoComponent, data: cenario },
   { path: "cenario/acervo", component: EquipamentosComponent, data: cenario },
 
   { path: "veiculos", component: VeiculosComponent },

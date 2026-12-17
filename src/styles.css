@@ -233,6 +233,11 @@ td input:not([type="checkbox"]) { padding: 0.3rem 0.5rem; }
 tr.falta td { background: hsl(0 70% 96%); }
 tr.falta td:first-child { border-left: 3px solid var(--perigo); }
 .aviso { color: var(--texto-suave); font-style: italic; }
+.retorno-topo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
+.retorno-topo button { white-space: nowrap; flex-shrink: 0; }
+/* Tabelas largas dentro do cartão rolam no próprio cartão em vez de vazar. */
+.cartao { overflow-x: auto; }
+.retorno-topo .aviso { margin: 0; }
 .rodape-form { max-width: 900px; margin-bottom: 2rem; }
 
 .status { font-family: var(--titulo-sans); font-size: 0.8rem; font-weight: 500; padding: 0.2rem 0.6rem; border-radius: 999px; }
@@ -265,5 +270,63 @@ tr.falta td:first-child { border-left: 3px solid var(--perigo); }
 .faixa button { white-space: nowrap; flex-shrink: 0; }
 .faixa-erro button { background: var(--perigo); border-color: var(--perigo); }
 .faixa-ok { background: hsl(140 30% 92%); border: 1px solid hsl(140 35% 45%); color: hsl(140 45% 20%); }
+
+/* ===== Folha da OS (impressão A4) ===== */
+.acoes-impressao { display: flex; gap: 0.5rem; justify-content: flex-end; max-width: 210mm; margin: 0 auto 1rem; }
+.folha-os {
+  background: #fff;
+  color: #000;
+  max-width: 210mm;
+  margin: 0 auto;
+  padding: 12mm 12mm 10mm;
+  border: 1px solid var(--borda);
+  box-shadow: 0 2px 12px hsl(220 20% 50% / 0.12);
+  font-family: system-ui, "Segoe UI", sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.35;
+}
+.folha-topo { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #000; padding-bottom: 3mm; margin-bottom: 3mm; }
+.folha-logo { display: flex; flex-direction: column; }
+.logo-connect { font-family: var(--titulo-sans); font-weight: 500; font-size: 20pt; letter-spacing: 0.35em; line-height: 1; }
+.logo-cenario { font-family: var(--serifa); font-size: 28pt; line-height: 1; }
+.logo-sub { font-family: var(--titulo-sans); font-size: 7.5pt; letter-spacing: 0.2em; text-transform: uppercase; margin-top: 1.5mm; color: #333; }
+.folha-numero { text-align: right; }
+.folha-os-n { font-family: var(--serifa); font-size: 22pt; line-height: 1; }
+.folha-bloco { border: 1px solid #000; padding: 2mm 3mm; margin-bottom: 2.5mm; break-inside: avoid; }
+.folha-bloco h2 { font-family: var(--titulo-sans); font-size: 8.5pt; font-weight: 500; letter-spacing: 0.15em; text-transform: uppercase; color: #000; margin: 0 0 1.5mm; }
+.folha-bloco h2 small { letter-spacing: normal; text-transform: none; font-weight: 400; }
+.folha-grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5mm 4mm; }
+.folha-grade > div { grid-column: span 2; }
+.folha-grade .inteiro { grid-column: 1 / -1; }
+.folha-grade .r { display: block; font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.08em; color: #444; }
+.folha-os table { background: none; border: 0; width: 100%; }
+.folha-os th, .folha-os td { padding: 1mm 1.5mm; border-bottom: 1px solid #bbb; color: #000; }
+.folha-os th { background: none; font-family: var(--titulo-sans); font-size: 7.5pt; color: #000; border-bottom: 1px solid #000; }
+.folha-os tbody tr:hover { background: none; }
+.folha-os .marcar { text-align: center; white-space: nowrap; width: 1%; }
+.folha-categoria td {
+  background: #e9e9e9;
+  font-family: var(--titulo-sans);
+  font-size: 8pt;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.folha-obs { min-height: 14mm; white-space: pre-wrap; }
+.folha-assinaturas { display: flex; gap: 10mm; margin-top: 8mm; }
+.folha-assinaturas > div { flex: 1; display: flex; align-items: flex-end; gap: 2mm; white-space: nowrap; }
+.linha-assinatura { flex: 1; border-bottom: 1px solid #000; height: 1em; }
+.folha-rodape { font-size: 7.5pt; color: #555; text-align: right; margin: 4mm 0 0; }
+
+@page { size: A4; margin: 10mm; }
+@media print {
+  .menu, .faixa, .nao-imprimir { display: none !important; }
+  :root, body { background: #fff; }
+  app-root { display: block; }
+  main { padding: 0; overflow: visible; }
+  .folha-os { max-width: none; border: 0; box-shadow: none; padding: 0; }
+}
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

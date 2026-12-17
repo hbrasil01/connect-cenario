@@ -37,13 +37,16 @@ interface Equip {
   tamanho: string | null;
   qtd_total: number;
 }
-interface Item { equipamento_id: number; qtd: number }
+// qtd_retornada/avaria: registro do retorno (null = ainda não conferido).
+interface Item { equipamento_id: number; qtd: number; qtd_retornada: number | null; avaria: string | null }
 interface ItemVeiculo { veiculo_id: number; motorista_id: number | null }
 interface Membro { pessoa_id: number; funcao: string; valor: number | null; pago: boolean }
 interface Pessoa { id: number; nome: string; valor_padrao_centavos: number | null }
 interface Veiculo { id: number; modelo: string; placa: string | null }
 
 const txt = (s: string | null) => s ?? "";
+// Campo numérico vazio chega como "" ou null: os dois significam "não conferido".
+const voltouNum = (v: number | string | null) => (v === null || v === "" ? null : Number(v));
 const nulo = (s: string) => s.trim() || null;
 
 @Component({
@@ -134,7 +137,7 @@ export class OsFormComponent {
       cache_rafael_recebido: !!o.cache_rafael_recebido,
     });
     const [itens, vs, eq] = await Promise.all([
-      conn.select<Item[]>("SELECT equipamento_id, qtd FROM os_itens WHERE os_id = $1", [id]),
+      conn.select<Item[]>("SELECT equipamento_id, qtd, qtd_retornada, avaria FROM os_itens WHERE os_id = $1", [id]),
       conn.select<ItemVeiculo[]>("SELECT veiculo_id, motorista_id FROM os_veiculos WHERE os_id = $1", [id]),
       conn.select<any[]>("SELECT pessoa_id, funcao, valor_pago_centavos, pago FROM os_equipe WHERE os_id = $1", [id]),
     ]);
@@ -184,9 +187,25 @@ export class OsFormComponent {
       existente.qtd += q;
       this.itens.set([...this.itens()]);
     } else {
-      this.itens.set([...this.itens(), { equipamento_id, qtd: q }]);
+      this.itens.set([...this.itens(), { equipamento_id, qtd: q, qtd_retornada: null, avaria: null }]);
     }
     this.novoItem = { equipamento_id: 0, qtd: 1 };
+  }
+
+  // Retorno: colunas aparecem quando o material já saiu.
+  mostrarRetorno() {
+    return this.os()?.status !== "aberta";
+  }
+
+  // Preenche "voltou" com a quantidade que saiu nos itens ainda não conferidos.
+  tudoVoltou() {
+    for (const i of this.itens()) if (voltouNum(i.qtd_retornada) === null) i.qtd_retornada = i.qtd;
+    this.itens.set([...this.itens()]);
+  }
+
+  falta(i: Item) {
+    const v = voltouNum(i.qtd_retornada);
+    return v === null ? 0 : Math.max(0, Number(i.qtd) - v);
   }
 
   removerItem(i: Item) {
@@ -226,8 +245,15 @@ export class OsFormComponent {
     const { inicio, fim } = periodoOs(o);
     if (fim <= inicio) return "O retorno previsto precisa ser depois da saída.";
     for (const i of this.itens()) {
-      if (!Number.isInteger(Number(i.qtd)) || Number(i.qtd) <= 0)
-        return `Quantidade inválida em ${this.descricao(this.equipPorId().get(i.equipamento_id))}.`;
+      const nome = this.descricao(this.equipPorId().get(i.equipamento_id));
+      if (!Number.isInteger(Number(i.qtd)) || Number(i.qtd) <= 0) return `Quantidade inválida em ${nome}.`;
+      const voltou = voltouNum(i.qtd_retornada);
+      if (voltou === null) {
+        // Fechar a OS sem conferir o retorno esconderia faltas: obriga a informar.
+        if (o.status === "voltou") return `Informe quanto voltou de ${nome} (ou use "Tudo voltou").`;
+      } else if (!Number.isInteger(voltou) || voltou < 0 || voltou > Number(i.qtd)) {
+        return `Quantidade que voltou inválida em ${nome}: deve ser de 0 a ${i.qtd}.`;
+      }
     }
     for (const m of this.equipe()) {
       const v = paraCentavos(m.valor);
@@ -322,7 +348,10 @@ export class OsFormComponent {
       await conn.execute(`DELETE FROM ${t} WHERE os_id = $1`, [id]);
     }
     for (const i of this.itens()) {
-      await conn.execute("INSERT INTO os_itens (os_id, equipamento_id, qtd) VALUES ($1, $2, $3)", [id, i.equipamento_id, Number(i.qtd)]);
+      await conn.execute(
+        "INSERT INTO os_itens (os_id, equipamento_id, qtd, qtd_retornada, avaria) VALUES ($1, $2, $3, $4, $5)",
+        [id, i.equipamento_id, Number(i.qtd), voltouNum(i.qtd_retornada), nulo(i.avaria ?? "")],
+      );
     }
     for (const v of this.veiculosOs()) {
       await conn.execute("INSERT INTO os_veiculos (os_id, veiculo_id, motorista_id) VALUES ($1, $2, $3)", [id, v.veiculo_id, v.motorista_id]);

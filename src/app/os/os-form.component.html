@@ -2,7 +2,12 @@
   @if (os(); as o) {
     <header class="topo">
       <h1>{{ o.id ? "OS nº " + o.id : "Nova OS" }} <small class="sub">{{ marca === "connect" ? "Connect" : "Cenário" }}</small></h1>
-      <a class="botao secundario" [routerLink]="['/', marca, 'os']">Voltar</a>
+      <div class="acoes">
+        @if (o.id) {
+          <a class="botao secundario" [routerLink]="['/', marca, 'os', o.id, 'imprimir']">Imprimir OS</a>
+        }
+        <a class="botao secundario" [routerLink]="['/', marca, 'os']">Voltar</a>
+      </div>
     </header>
 
     <form (ngSubmit)="salvar()">
@@ -79,23 +84,57 @@
           <label class="curto">Qtd <input name="novo_qtd" type="number" min="1" step="1" [(ngModel)]="novoItem.qtd" /></label>
           <button type="button" class="secundario" (click)="adicionarItem()">Adicionar</button>
         </div>
+        @if (mostrarRetorno() && itens().length) {
+          <div class="retorno-topo">
+            <p class="aviso">
+              Retorno: informe quanto voltou de cada item e anote o que quebrou ou sumiu.
+              {{ o.status === "voltou" ? "Obrigatório para fechar a OS como Voltou." : "" }}
+            </p>
+            <button type="button" class="secundario" (click)="tudoVoltou()">Tudo voltou</button>
+          </div>
+        }
         <table>
           <thead>
-            <tr><th>Item</th><th class="num">Livre</th><th class="num">Qtd</th><th><span class="sr-only">Ações</span></th></tr>
+            <tr>
+              <th>Item</th>
+              <th class="num">Livre</th>
+              <th class="num">Qtd</th>
+              @if (mostrarRetorno()) {
+                <th class="num">Voltou</th>
+                <th>Ocorrência</th>
+              }
+              <th><span class="sr-only">Ações</span></th>
+            </tr>
           </thead>
           <tbody>
             @for (i of itens(); track i.equipamento_id) {
-              <tr [class.falta]="o.data_evento && i.qtd > livre(i.equipamento_id)">
-                <td>{{ descricao(equipPorId().get(i.equipamento_id)) }}</td>
+              <tr [class.falta]="(o.data_evento && o.status !== 'voltou' && i.qtd > livre(i.equipamento_id)) || falta(i) > 0">
+                <td>
+                  {{ descricao(equipPorId().get(i.equipamento_id)) }}
+                  @if (falta(i) > 0) {
+                    <br /><small class="erro">Faltou {{ falta(i) }}</small>
+                  }
+                </td>
                 <td class="num">{{ o.data_evento ? livre(i.equipamento_id) : "—" }}</td>
                 <td class="num">
                   <input class="qtd" type="number" min="1" step="1" [name]="'qtd' + i.equipamento_id" [(ngModel)]="i.qtd"
                     [attr.aria-label]="'Quantidade de ' + descricao(equipPorId().get(i.equipamento_id))" />
                 </td>
+                @if (mostrarRetorno()) {
+                  <td class="num">
+                    <input class="qtd" type="number" min="0" step="1" [max]="i.qtd" [name]="'voltou' + i.equipamento_id"
+                      [(ngModel)]="i.qtd_retornada" placeholder="—"
+                      [attr.aria-label]="'Quantidade que voltou de ' + descricao(equipPorId().get(i.equipamento_id))" />
+                  </td>
+                  <td>
+                    <input [name]="'avaria' + i.equipamento_id" [(ngModel)]="i.avaria" placeholder="Ex.: 1 quebrada"
+                      [attr.aria-label]="'Ocorrência em ' + descricao(equipPorId().get(i.equipamento_id))" />
+                  </td>
+                }
                 <td class="acoes"><button type="button" class="perigo" (click)="removerItem(i)">Remover</button></td>
               </tr>
             } @empty {
-              <tr><td colspan="4">Nenhum item na OS.</td></tr>
+              <tr><td [attr.colspan]="mostrarRetorno() ? 6 : 4">Nenhum item na OS.</td></tr>
             }
           </tbody>
         </table>

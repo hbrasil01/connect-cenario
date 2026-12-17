@@ -1,0 +1,89 @@
+import { Component, computed, inject, signal } from "@angular/core";
+import { ActivatedRoute, RouterLink } from "@angular/router";
+import { dataBR, db, Marca, STATUS_OS } from "../db";
+
+interface Cabecalho {
+  id: number;
+  cliente: string;
+  contato: string | null;
+  local: string | null;
+  data_evento: string;
+  hora_saida: string | null;
+  hora_montagem: string | null;
+  hora_evento: string | null;
+  retorno_previsto: string | null;
+  status: string;
+  obs: string | null;
+  dj_rafael: number;
+}
+interface Linha { categoria: string; nome: string; modelo: string | null; cor: string | null; tamanho: string | null; qtd: number }
+
+// Folha A4 que vai para a equipe: sem valores de pagamento (a folha passa de mão em mão).
+@Component({
+  selector: "app-os-impressao",
+  imports: [RouterLink],
+  templateUrl: "./os-impressao.component.html",
+})
+export class OsImpressaoComponent {
+  private rota = inject(ActivatedRoute).snapshot;
+  marca: Marca = this.rota.data["marca"];
+  dataBR = dataBR;
+  STATUS_OS = STATUS_OS;
+
+  os = signal<Cabecalho | null>(null);
+  itens = signal<Linha[]>([]);
+  veiculos = signal<{ modelo: string; placa: string | null; motorista: string | null }[]>([]);
+  equipe = signal<{ nome: string; funcao: string | null }[]>([]);
+  erro = signal("");
+  impressoEm = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+
+  // Material agrupado por categoria, na ordem alfabética: facilita separar no galpão.
+  grupos = computed(() => {
+    const m = new Map<string, Linha[]>();
+    for (const i of this.itens()) m.set(i.categoria, [...(m.get(i.categoria) ?? []), i]);
+    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b, "pt-BR"));
+  });
+  totalItens = computed(() => this.itens().reduce((s, i) => s + i.qtd, 0));
+
+  constructor() {
+    this.carregar();
+  }
+
+  async carregar() {
+    const id = Number(this.rota.paramMap.get("id"));
+    const conn = await db;
+    const [o] = await conn.select<Cabecalho[]>("SELECT * FROM os WHERE id = $1 AND marca = $2", [id, this.marca]);
+    if (!o) {
+      this.erro.set(`OS nº ${id} não encontrada.`);
+      return;
+    }
+    this.os.set(o);
+    this.itens.set(
+      await conn.select<Linha[]>(
+        `SELECT e.categoria, e.nome, e.modelo, e.cor, e.tamanho, oi.qtd
+         FROM os_itens oi JOIN equipamentos e ON e.id = oi.equipamento_id
+         WHERE oi.os_id = $1 ORDER BY e.categoria, e.nome, e.modelo`,
+        [id],
+      ),
+    );
+    this.veiculos.set(
+      await conn.select(
+        `SELECT v.modelo, v.placa, p.nome AS motorista
+         FROM os_veiculos ov JOIN veiculos v ON v.id = ov.veiculo_id LEFT JOIN pessoas p ON p.id = ov.motorista_id
+         WHERE ov.os_id = $1 ORDER BY v.modelo`,
+        [id],
+      ),
+    );
+    this.equipe.set(
+      await conn.select(
+        `SELECT p.nome, oe.funcao FROM os_equipe oe JOIN pessoas p ON p.id = oe.pessoa_id
+         WHERE oe.os_id = $1 ORDER BY p.nome`,
+        [id],
+      ),
+    );
+  }
+
+  imprimir() {
+    window.print();
+  }
+}

@@ -1,0 +1,126 @@
+@if (os(); as o) {
+  <div class="acoes-impressao nao-imprimir">
+    <a class="botao secundario" [routerLink]="['/', marca, 'os', o.id]">Voltar para a OS</a>
+    <button type="button" (click)="imprimir()">Imprimir</button>
+  </div>
+
+  <article class="folha-os">
+    <header class="folha-topo">
+      @if (marca === "connect") {
+        <div class="folha-logo">
+          <span class="logo-connect">connect</span>
+          <span class="logo-sub">DJs e Sonorização</span>
+        </div>
+      } @else {
+        <div class="folha-logo">
+          <span class="logo-cenario">Cenário</span>
+          <span class="logo-sub">Iluminação &amp; Aéreos</span>
+        </div>
+      }
+      <div class="folha-numero">
+        <div class="folha-os-n">OS nº {{ o.id }}</div>
+        <div>Evento: <strong>{{ dataBR(o.data_evento) }}</strong></div>
+      </div>
+    </header>
+
+    <section class="folha-bloco">
+      <div class="folha-grade">
+        <div><span class="r">Cliente</span>{{ o.cliente }}</div>
+        <div><span class="r">Contato</span>{{ o.contato ?? "—" }}</div>
+        <div class="inteiro"><span class="r">Local</span>{{ o.local ?? "—" }}</div>
+        <div><span class="r">Saída do galpão</span>{{ o.hora_saida ?? "—" }}</div>
+        <div><span class="r">Montagem</span>{{ o.hora_montagem ?? "—" }}</div>
+        <div><span class="r">Início do evento</span>{{ o.hora_evento ?? "—" }}</div>
+        <div>
+          <span class="r">Retorno previsto</span>
+          {{ o.retorno_previsto ? dataBR(o.retorno_previsto) + " " + o.retorno_previsto.slice(11, 16) : "—" }}
+        </div>
+        @if (marca === "connect" && o.dj_rafael) {
+          <div class="inteiro"><span class="r">DJ</span>Rafael Justen</div>
+        }
+      </div>
+    </section>
+
+    <section class="folha-bloco">
+      <h2>Veículos</h2>
+      <table>
+        <tbody>
+          @for (v of veiculos(); track $index) {
+            <tr>
+              <td>{{ v.modelo }}</td>
+              <td>{{ v.placa ?? "" }}</td>
+              <td>Motorista: {{ v.motorista ?? "________________" }}</td>
+            </tr>
+          } @empty {
+            <tr><td>—</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="folha-bloco">
+      <h2>Equipe</h2>
+      <table>
+        <tbody>
+          @for (p of equipe(); track $index) {
+            <tr>
+              <td>{{ p.nome }}</td>
+              <td>{{ p.funcao ?? "" }}</td>
+              <td class="marcar">☐ presente</td>
+            </tr>
+          } @empty {
+            <tr><td>—</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="folha-bloco">
+      <h2>Material <small>({{ totalItens() }} peças)</small></h2>
+      <table class="folha-material">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Modelo</th>
+            <th>Cor</th>
+            <th>Tam.</th>
+            <th class="num">Qtd</th>
+            <th class="marcar">Saiu</th>
+            <th class="marcar">Voltou</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (g of grupos(); track g[0]) {
+            <tr class="folha-categoria"><td colspan="7">{{ g[0] }}</td></tr>
+            @for (i of g[1]; track $index) {
+              <tr>
+                <td>{{ i.nome }}</td>
+                <td>{{ i.modelo ?? "—" }}</td>
+                <td>{{ i.cor ?? "—" }}</td>
+                <td>{{ i.tamanho ?? "—" }}</td>
+                <td class="num">{{ i.qtd }}</td>
+                <td class="marcar">☐</td>
+                <td class="marcar">☐</td>
+              </tr>
+            }
+          } @empty {
+            <tr><td colspan="7">Nenhum material nesta OS.</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section class="folha-bloco">
+      <h2>Observações</h2>
+      <div class="folha-obs">{{ o.obs ?? "" }}</div>
+    </section>
+
+    <footer class="folha-assinaturas">
+      <div>Resp. saída<span class="linha-assinatura"></span></div>
+      <div>Resp. retorno<span class="linha-assinatura"></span></div>
+    </footer>
+    <p class="folha-rodape">OS nº {{ o.id }} · {{ STATUS_OS[o.status] }} · impressa em {{ impressoEm }}</p>
+  </article>
+} @else if (erro()) {
+  <p class="erro" role="alert">{{ erro() }}</p>
+}

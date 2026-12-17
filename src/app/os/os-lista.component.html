@@ -55,6 +55,7 @@
           }
           <td class="acoes">
             <a class="botao secundario" [routerLink]="['/', marca, 'os', o.id]">Abrir</a>
+            <a class="botao secundario" [routerLink]="['/', marca, 'os', o.id, 'imprimir']">Imprimir</a>
             <button type="button" class="perigo" (click)="excluir(o)">Excluir</button>
           </td>
         </tr>
