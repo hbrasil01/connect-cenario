@@ -14,6 +14,8 @@
   --perigo: #a3262a;
 
   --serifa: "Cormorant Garamond", Georgia, serif;
+  /* Cormorant usa algarismos "antigos" (o 1 parece um I); força os alinhados em todo o app. */
+  font-variant-numeric: lining-nums;
   --titulo-sans: "Montserrat", "Segoe UI", sans-serif;
 
   font-family: system-ui, "Segoe UI", sans-serif;
@@ -156,6 +158,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, .menu a:focus-v
 .cartao.largo { max-width: 900px; }
 .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); column-gap: 1rem; }
 .acoes { display: flex; gap: 0.5rem; justify-content: flex-end; }
+/* Em célula de tabela, flex tira a célula do layout da tabela (some a borda da linha). */
+td.acoes { display: table-cell; text-align: right; white-space: nowrap; }
+td.acoes > * + * { margin-left: 0.5rem; }
 .num { text-align: right; }
 .erro { color: var(--perigo); font-weight: 600; }
 
