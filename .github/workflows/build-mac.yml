@@ -1,0 +1,48 @@
+# Gera o instalador do Mac (.dmg) num Mac do GitHub. Só roda quando alguém clica em "Run workflow".
+# O banco de produção vem dos secrets do repositório (Settings > Secrets and variables > Actions):
+#   TURSO_URL_PRODUCAO   = libsql://...turso.io
+#   TURSO_TOKEN_PRODUCAO = token do banco de produção
+# ATENÇÃO: o .dmg leva o token dentro. Mantenha o repositório PRIVADO.
+name: Build macOS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - run: npm ci
+
+      - name: Configuração do banco de produção (dos secrets)
+        env:
+          URL: ${{ secrets.TURSO_URL_PRODUCAO }}
+          TOKEN: ${{ secrets.TURSO_TOKEN_PRODUCAO }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$TOKEN" ]; then
+            echo "::error::Faltam os secrets TURSO_URL_PRODUCAO e/ou TURSO_TOKEN_PRODUCAO"
+            exit 1
+          fi
+          printf 'export const TURSO = { url: "%s", authToken: "%s" };\n' "$URL" "$TOKEN" > src/app/config.producao.ts
+          # O build de produção troca config.local por config.producao; o original só precisa existir.
+          cp src/app/config.producao.ts src/app/config.local.ts
+
+      # Universal: roda em Mac Intel e Apple Silicon (M1/M2/M3).
+      - run: npm run tauri build -- --target universal-apple-darwin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Connect-Cenario-mac
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          retention-days: 7
