@@ -54,6 +54,7 @@ export class LoginComponent {
       );
       // Mesma mensagem para login inexistente e senha errada: não revela quais logins existem.
       if (!u || !(await conferirSenha(this.senha, u.salt, u.senha_hash))) {
+        await new Promise((r) => setTimeout(r, 1500)); // atrasa quem tenta adivinhar senhas em sequência
         this.erro.set("Login ou senha incorretos.");
         return;
       }
