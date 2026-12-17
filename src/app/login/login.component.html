@@ -1,0 +1,44 @@
+<div class="tela-login">
+  <div class="login-cartao">
+    <div class="login-logos" aria-label="Connect e Cenário">
+      <div class="login-logo">
+        <span class="logo-connect">connect</span>
+        <span class="logo-sub">DJs e Sonorização</span>
+      </div>
+      <span class="login-barra" aria-hidden="true"></span>
+      <div class="login-logo">
+        <span class="logo-cenario">Cenário</span>
+        <span class="logo-sub">Iluminação &amp; Aéreos</span>
+      </div>
+    </div>
+
+    @if (carregando()) {
+      <p class="aviso">Conectando…</p>
+    } @else if (primeiroAcesso()) {
+      <form (ngSubmit)="criarPrimeiro()">
+        <h1>Primeiro acesso</h1>
+        <p class="aviso">Nenhum usuário cadastrado. Crie o primeiro; os outros são criados depois em Geral → Usuários.</p>
+        <label>Nome (aparece no histórico) <input name="nome" [(ngModel)]="nome" placeholder="Ex.: Cintia e Rafael" required /></label>
+        <label>Login <input name="login" [(ngModel)]="login" autocomplete="username" required /></label>
+        <label>Senha <input name="senha" type="password" [(ngModel)]="senha" autocomplete="new-password" required /></label>
+        <label>Confirmar senha <input name="confirmar" type="password" [(ngModel)]="confirmar" autocomplete="new-password" required /></label>
+        @if (erro()) {
+          <p class="erro" role="alert">{{ erro() }}</p>
+        }
+        <button type="submit" class="largura-toda" [disabled]="entrando()">{{ entrando() ? "Criando…" : "Criar e entrar" }}</button>
+      </form>
+    } @else {
+      <form (ngSubmit)="entrar()">
+        <label>Login <input name="login" [(ngModel)]="login" autocomplete="username" required /></label>
+        <label>Senha <input name="senha" type="password" [(ngModel)]="senha" autocomplete="current-password" required /></label>
+        @if (erro()) {
+          <p class="erro" role="alert">{{ erro() }}</p>
+        }
+        <button type="submit" class="largura-toda" [disabled]="entrando()">{{ entrando() ? "Entrando…" : "Entrar" }}</button>
+      </form>
+    }
+    @if (erro() && carregando() === false && !primeiroAcesso() && erro().startsWith("Não foi possível falar")) {
+      <button type="button" class="secundario largura-toda" (click)="verificar()">Tentar de novo</button>
+    }
+  </div>
+</div>

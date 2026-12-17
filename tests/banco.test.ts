@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createClient } from "@libsql/client";
-import { adaptar, ehErroDeRede, vigiar } from "../src/app/banco.ts";
+import { adaptar, auditar, ehErroDeRede, vigiar } from "../src/app/banco.ts";
 
 async function banco() {
   const b = adaptar(createClient({ url: ":memory:" }));
@@ -87,4 +87,55 @@ test("vigiar: avisa queda de rede, limpa quando volta, e repassa o erro", async 
 
   await assert.rejects(b.execute("INSERT INTO nao_existe VALUES (1)"));
   assert.equal(online, true, "erro de SQL não liga o aviso de internet");
+});
+
+test("histórico: registra quem criou, alterou e excluiu, com resumo legível", async () => {
+  const cliente = createClient({ url: ":memory:" });
+  const pasta = new URL("../src-tauri/migrations/", import.meta.url);
+  const { readdirSync, readFileSync } = await import("node:fs");
+  for (const f of readdirSync(pasta).sort()) await cliente.executeMultiple(readFileSync(new URL(f, pasta), "utf8"));
+  let quem = "Amanda";
+  const b = auditar(adaptar(cliente), () => quem);
+
+  const { lastInsertId: id } = await b.execute("INSERT INTO veiculos (modelo, placa) VALUES ($1, $2)", ["HR", "ABC1D23"]);
+  quem = "Cintia e Rafael";
+  await b.execute("UPDATE veiculos SET modelo = $1, placa = $2 WHERE id = $3", ["HR Branca", "ABC1D23", id]);
+  await b.transacao(async (tx) => {
+    await tx.execute("DELETE FROM veiculos WHERE id = $1", [id]);
+  });
+  await b.execute("INSERT INTO historico (usuario, acao, tabela) VALUES ('x', 'criou', 'teste')"); // não audita a si mesma
+  await b.execute("UPDATE veiculos SET modelo = 'nada' WHERE id = $1", [999]); // 0 linhas: não registra
+
+  const h = await b.select<any[]>("SELECT usuario, acao, tabela, registro_id, detalhe FROM historico WHERE tabela = 'veiculos' ORDER BY id");
+  assert.deepEqual(h, [
+    { usuario: "Amanda", acao: "criou", tabela: "veiculos", registro_id: id, detalhe: "HR ABC1D23" },
+    { usuario: "Cintia e Rafael", acao: "alterou", tabela: "veiculos", registro_id: id, detalhe: "HR Branca ABC1D23" },
+    { usuario: "Cintia e Rafael", acao: "excluiu", tabela: "veiculos", registro_id: id, detalhe: "HR Branca ABC1D23" },
+  ]);
+});
+
+test("histórico: dentro da transação desfeita, o registro também some", async () => {
+  const cliente = createClient({ url: ":memory:" });
+  const pasta = new URL("../src-tauri/migrations/", import.meta.url);
+  const { readdirSync, readFileSync } = await import("node:fs");
+  for (const f of readdirSync(pasta).sort()) await cliente.executeMultiple(readFileSync(new URL(f, pasta), "utf8"));
+  const b = auditar(adaptar(cliente), () => "Amanda");
+  await assert.rejects(
+    b.transacao(async (tx) => {
+      await tx.execute("INSERT INTO pessoas (nome, tipo) VALUES ($1, 'fixo')", ["João"]);
+      throw new Error("conflito");
+    }),
+  );
+  assert.equal((await b.select<any[]>("SELECT * FROM historico")).length, 0);
+});
+
+test("histórico de usuário nunca guarda hash nem salt", async () => {
+  const cliente = createClient({ url: ":memory:" });
+  const pasta = new URL("../src-tauri/migrations/", import.meta.url);
+  const { readdirSync, readFileSync } = await import("node:fs");
+  for (const f of readdirSync(pasta).sort()) await cliente.executeMultiple(readFileSync(new URL(f, pasta), "utf8"));
+  const b = auditar(adaptar(cliente), () => "Amanda");
+  await b.execute("INSERT INTO usuarios (nome, login, senha_hash, salt) VALUES ($1, $2, $3, $4)", ["Amanda", "amanda", "HASHSECRETO", "SALTSECRETO"]);
+  const [h] = await b.select<any[]>("SELECT detalhe FROM historico");
+  assert.equal(h.detalhe, "Amanda (login amanda)");
 });

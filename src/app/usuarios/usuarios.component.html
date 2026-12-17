@@ -1,0 +1,49 @@
+<section>
+  <header class="topo">
+    <div>
+      <h1>Usuários</h1>
+      <p class="sub">Quem pode entrar no sistema</p>
+    </div>
+    <button type="button" (click)="novo()">+ Novo usuário</button>
+  </header>
+
+  @if (editando(); as f) {
+    <form class="cartao largo" (ngSubmit)="salvar()">
+      <h2>{{ f.id ? "Editar usuário" : "Novo usuário" }}</h2>
+      <div class="grade">
+        <label>Nome (aparece no histórico) <input name="nome" [(ngModel)]="f.nome" placeholder="Ex.: Amanda" required /></label>
+        <label>Login <input name="login" [(ngModel)]="f.login" autocomplete="off" required /></label>
+        <label>
+          {{ f.id ? "Nova senha (deixe em branco para manter)" : "Senha" }}
+          <input name="senha" type="password" [(ngModel)]="f.senha" autocomplete="new-password" />
+        </label>
+        <label>Confirmar senha <input name="confirmar" type="password" [(ngModel)]="f.confirmar" autocomplete="new-password" /></label>
+      </div>
+      @if (erro()) {
+        <p class="erro" role="alert">{{ erro() }}</p>
+      }
+      <div class="acoes">
+        <button type="submit">Salvar</button>
+        <button type="button" class="secundario" (click)="editando.set(null)">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <table>
+    <thead>
+      <tr><th>Nome</th><th>Login</th><th><span class="sr-only">Ações</span></th></tr>
+    </thead>
+    <tbody>
+      @for (u of lista(); track u.id) {
+        <tr>
+          <td>{{ u.nome }}{{ u.id === eu()?.id ? " (você)" : "" }}</td>
+          <td>{{ u.login }}</td>
+          <td class="acoes">
+            <button type="button" class="secundario" (click)="editar(u)">Editar</button>
+            <button type="button" class="perigo" (click)="excluir(u)">Excluir</button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

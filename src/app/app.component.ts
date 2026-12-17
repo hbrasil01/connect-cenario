@@ -1,14 +1,22 @@
-import { Component, signal } from "@angular/core";
-import { RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
-import { db, semConexao } from "./db";
+import { Component, inject, signal } from "@angular/core";
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
+import { db, semConexao, usuario } from "./db";
+import { LoginComponent } from "./login/login.component";
 
 @Component({
   selector: "app-root",
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LoginComponent],
   templateUrl: "./app.component.html",
 })
 export class AppComponent {
+  private router = inject(Router);
   semConexao = semConexao;
+  usuario = usuario;
+
+  sair() {
+    usuario.set(null);
+    this.router.navigate(["/"]); // ao entrar de novo, começa da tela inicial
+  }
   tentando = signal(false);
   voltou = signal(false);
 

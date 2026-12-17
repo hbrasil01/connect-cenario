@@ -47,6 +47,53 @@ export function adaptar(cliente: Client) {
 
 export type Banco = ReturnType<typeof adaptar>;
 
+// ===== Histórico: quem criou, alterou ou excluiu o quê =====
+
+// Só os cadastros principais (os_itens etc. são detalhe da OS e entram como "alterou OS").
+const RESUMO: Record<string, (r: any) => string> = {
+  os: (r) => `nº ${r.id} · ${r.cliente} · ${r.data_evento} · ${r.status}`,
+  equipamentos: (r) => [r.nome, r.modelo, r.cor, r.tamanho].filter(Boolean).join(" ") + ` (qtd ${r.qtd_total})`,
+  pessoas: (r) => r.nome,
+  veiculos: (r) => [r.modelo, r.placa].filter(Boolean).join(" "),
+  locais: (r) => `${r.nome} (${r.cidade})`,
+  usuarios: (r) => `${r.nome} (login ${r.login})`, // nunca grava hash/salt
+};
+const ACAO: Record<string, "criou" | "alterou" | "excluiu"> = { INSERT: "criou", UPDATE: "alterou", DELETE: "excluiu" };
+const COMANDO = /^\s*(INSERT|UPDATE|DELETE)\b(?:\s+OR\s+\w+)?\s+(?:INTO\s+|FROM\s+)?(\w+)/i;
+
+function comHistorico(c: Conexao, quem: () => string | null): Conexao {
+  return {
+    select: c.select,
+    async execute(sql, params = []) {
+      const m = sql.match(COMANDO);
+      const tabela = m?.[2].toLowerCase() ?? "";
+      if (!m || !RESUMO[tabela]) return c.execute(sql, params);
+      const acao = ACAO[m[1].toUpperCase()];
+      // Convenção do app: UPDATE/DELETE terminam com "WHERE id = $último".
+      const idAlvo = acao === "criou" ? null : typeof params.at(-1) === "number" ? (params.at(-1) as number) : null;
+      const linha = async (id: number | null) =>
+        id == null ? undefined : (await c.select<any[]>(`SELECT * FROM ${tabela} WHERE id = $1`, [id]))[0];
+      const antes = acao === "excluiu" ? await linha(idAlvo) : undefined; // depois de excluir não dá mais para ler
+      const r = await c.execute(sql, params);
+      if (r.rowsAffected > 0) {
+        const id = acao === "criou" ? r.lastInsertId : idAlvo;
+        const reg = antes ?? (await linha(id));
+        await c.execute(
+          "INSERT INTO historico (usuario, acao, tabela, registro_id, detalhe) VALUES ($1, $2, $3, $4, $5)",
+          [quem(), acao, tabela, id, reg ? RESUMO[tabela](reg) : null],
+        );
+      }
+      return r;
+    },
+  };
+}
+
+/** Mesmo banco, gravando no histórico cada criação/alteração/exclusão feita pelo usuário de `quem()`. */
+export function auditar(b: Banco, quem: () => string | null): Banco {
+  const c = comHistorico(b, quem);
+  return { ...c, transacao: (fn) => b.transacao((tx) => fn(comHistorico(tx, quem))) };
+}
+
 /**
  * Falha de conexão (sem internet, servidor fora), e não erro de dado ou de configuração.
  * fetch sem rede: TypeError "Failed to fetch" (WebView2) / "fetch failed" (Node).

@@ -1,5 +1,7 @@
 import { Routes } from "@angular/router";
 import { EquipamentosComponent } from "./equipamentos/equipamentos.component";
+import { HistoricoComponent } from "./historico/historico.component";
+import { UsuariosComponent } from "./usuarios/usuarios.component";
 import { LocaisComponent } from "./locais/locais.component";
 import { OsFormComponent } from "./os/os-form.component";
 import { OsImpressaoComponent } from "./os/os-impressao.component";
@@ -30,4 +32,6 @@ export const routes: Routes = [
   { path: "veiculos", component: VeiculosComponent },
   { path: "pessoas", component: PessoasComponent },
   { path: "locais", component: LocaisComponent },
+  { path: "historico", component: HistoricoComponent },
+  { path: "usuarios", component: UsuariosComponent },
 ];

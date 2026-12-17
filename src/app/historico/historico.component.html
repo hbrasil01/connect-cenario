@@ -1,0 +1,44 @@
+<section>
+  <header class="topo">
+    <div>
+      <h1>Histórico</h1>
+      <p class="sub">Quem criou, alterou ou excluiu o quê</p>
+    </div>
+    <button type="button" class="secundario" (click)="carregar()">Atualizar</button>
+  </header>
+
+  <div class="filtros">
+    <label class="busca">
+      Buscar
+      <input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Cliente, item, nº da OS…" />
+    </label>
+    <label>
+      Quem
+      <select [ngModel]="quem()" (ngModelChange)="quem.set($event)">
+        <option value="">Todos</option>
+        @for (p of pessoas(); track p) {
+          <option [value]="p">{{ p }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Quando</th><th>Quem</th><th>Ação</th><th>O quê</th><th>Detalhe</th></tr>
+    </thead>
+    <tbody>
+      @for (r of filtrados(); track r.id) {
+        <tr>
+          <td>{{ quandoLocal(r.quando) }}</td>
+          <td>{{ r.usuario ?? "(sem login)" }}</td>
+          <td><span class="status" [attr.data-status]="r.acao === 'excluiu' ? 'aberta' : r.acao === 'criou' ? 'voltou' : 'saiu'">{{ r.acao }}</span></td>
+          <td>{{ NOME_TABELA[r.tabela] ?? r.tabela }}{{ r.registro_id ? " #" + r.registro_id : "" }}</td>
+          <td>{{ r.detalhe ?? "—" }}</td>
+        </tr>
+      } @empty {
+        <tr><td colspan="5">Nada registrado ainda.</td></tr>
+      }
+    </tbody>
+  </table>
+</section>

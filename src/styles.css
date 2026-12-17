@@ -271,6 +271,41 @@ tr.falta td:first-child { border-left: 3px solid var(--perigo); }
 .faixa-erro button { background: var(--perigo); border-color: var(--perigo); }
 .faixa-ok { background: hsl(140 30% 92%); border: 1px solid hsl(140 35% 45%); color: hsl(140 45% 20%); }
 
+/* ===== Tela de login ===== */
+app-login { flex: 1; display: flex; }
+.tela-login {
+  flex: 1;
+  min-height: 100vh;
+  background: var(--noite);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+.login-cartao { width: 100%; max-width: 460px; }
+.login-logos { display: flex; align-items: center; justify-content: center; gap: 1.75rem; margin-bottom: 2.5rem; }
+.login-logo { display: flex; flex-direction: column; align-items: center; }
+.login-logos .logo-connect { color: var(--prata); font-size: 1.7rem; }
+.login-logos .logo-cenario { color: var(--champagne); font-size: 2.6rem; }
+.login-logos .logo-sub { color: var(--prata); font-size: 0.62rem; }
+.login-barra { width: 1px; align-self: stretch; background: var(--champagne); opacity: 0.7; }
+.tela-login h1 { color: var(--marfim); font-size: 1.8rem; margin-bottom: 0.5rem; }
+.tela-login label { color: var(--prata); }
+.tela-login input { background: var(--noite-2); border-color: hsl(225 30% 28%); color: var(--marfim); }
+.tela-login input:focus-visible { outline-color: var(--champagne); }
+.tela-login .aviso { color: var(--prata); }
+.tela-login .erro { color: hsl(0 80% 75%); }
+.tela-login button[type="submit"] { background: var(--champagne); border-color: var(--champagne); color: var(--noite); margin-top: 0.5rem; }
+.tela-login button[type="submit"]:hover { background: hsl(38 45% 70%); }
+.tela-login button.secundario { color: var(--prata); border-color: hsl(225 30% 28%); margin-top: 0.75rem; }
+.largura-toda { width: 100%; padding: 0.75rem; }
+
+/* Rodapé do menu: quem está logado */
+.menu-usuario { margin-top: auto; padding: 1rem 1.25rem 0; border-top: 1px solid var(--noite-2); color: var(--prata); font-size: 0.8rem; }
+.menu-usuario strong { display: block; color: var(--marfim); font-weight: 500; margin-bottom: 0.4rem; }
+.menu-usuario button { background: transparent; border: 1px solid hsl(225 30% 28%); color: var(--prata); padding: 0.3rem 0.8rem; font-size: 0.8rem; }
+.menu-usuario button:hover { color: #fff; border-color: var(--champagne); background: transparent; }
+
 /* ===== Folha da OS (impressão A4) ===== */
 .acoes-impressao { display: flex; gap: 0.5rem; justify-content: flex-end; max-width: 210mm; margin: 0 auto 1rem; }
 .folha-os {

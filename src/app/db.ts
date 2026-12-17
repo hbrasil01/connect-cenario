@@ -1,15 +1,20 @@
 import { signal } from "@angular/core";
 import { createClient } from "@libsql/client/web";
-import { adaptar, vigiar, type Conexao } from "./banco";
+import { adaptar, auditar, vigiar, type Conexao } from "./banco";
 import { TURSO } from "./config.local";
 
 /** true enquanto o banco não responde por falta de internet (o app mostra o aviso). */
 export const semConexao = signal(false);
 addEventListener("offline", () => semConexao.set(true));
 
+/** Quem está usando o app agora (null = tela de login). O nome vai para o histórico. */
+export const usuario = signal<{ id: number; nome: string; login: string } | null>(null);
+
 // Banco compartilhado na nuvem (Turso): os três computadores enxergam os mesmos dados.
-// Continua uma Promise para as telas seguirem com `const conn = await db`.
-export const db = Promise.resolve(vigiar(adaptar(createClient(TURSO)), (ok) => semConexao.set(!ok)));
+// Cada alteração grava no histórico quem fez. Continua uma Promise: as telas usam `const conn = await db`.
+export const db = Promise.resolve(
+  vigiar(auditar(adaptar(createClient(TURSO)), () => usuario()?.nome ?? null), (ok) => semConexao.set(!ok)),
+);
 
 export type Marca = "connect" | "cenario";
 
