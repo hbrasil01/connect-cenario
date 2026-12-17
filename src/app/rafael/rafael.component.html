@@ -1,0 +1,58 @@
+<section>
+  <header class="topo">
+    <div>
+      <h1>DJ Rafael Justen</h1>
+      <p class="sub">Agenda e cachês</p>
+    </div>
+    <label>
+      Período
+      <select [ngModel]="periodo()" (ngModelChange)="periodo.set($event)">
+        <option value="proximas">Próximos</option>
+        <option value="passadas">Passados</option>
+        <option value="todas">Todos</option>
+      </select>
+    </label>
+  </header>
+
+  <div class="resumo">
+    <div class="metrica"><span>Eventos</span><strong>{{ totais().eventos }}</strong></div>
+    <div class="metrica"><span>Cachê a receber</span><strong>{{ reais(totais().aReceber) }}</strong></div>
+    <div class="metrica"><span>Cachê recebido</span><strong>{{ reais(totais().recebido) }}</strong></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Data</th>
+        <th>Horário</th>
+        <th>Cliente</th>
+        <th>Local</th>
+        <th>Status</th>
+        <th class="num">Cachê</th>
+        <th>Recebido</th>
+        <th><span class="sr-only">Ações</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (s of filtrados(); track s.id) {
+        <tr>
+          <td>{{ dataBR(s.data_evento) }}</td>
+          <td>{{ s.hora_evento ?? "—" }}</td>
+          <td>{{ s.cliente }}</td>
+          <td>{{ s.local ?? "—" }}</td>
+          <td><span class="status" [attr.data-status]="s.status">{{ STATUS_OS[s.status] }}</span></td>
+          <td class="num">{{ reais(s.cache_rafael_centavos) }}</td>
+          <td>
+            <input type="checkbox" [checked]="!!s.cache_rafael_recebido" (change)="marcarRecebido(s, $any($event.target).checked)"
+              [attr.aria-label]="'Cachê recebido de ' + s.cliente" />
+          </td>
+          <td class="acoes"><a class="botao secundario" [routerLink]="['/connect/os', s.id]">Abrir OS</a></td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="8">Nenhum evento. Marque "Rafael toca neste evento" numa OS Connect para ela aparecer aqui.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

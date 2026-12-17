@@ -1,0 +1,200 @@
+<section>
+  @if (os(); as o) {
+    <header class="topo">
+      <h1>{{ o.id ? "OS nº " + o.id : "Nova OS" }} <small class="sub">{{ marca === "connect" ? "Connect" : "Cenário" }}</small></h1>
+      <a class="botao secundario" [routerLink]="['/', marca, 'os']">Voltar</a>
+    </header>
+
+    <form (ngSubmit)="salvar()">
+      <div class="cartao largo">
+        <h2>Evento</h2>
+        <div class="grade">
+          <label>Cliente <input name="cliente" [(ngModel)]="o.cliente" required /></label>
+          <label>Contato <input name="contato" [(ngModel)]="o.contato" placeholder="Nome e telefone" /></label>
+          <label class="inteiro">Local <input name="local" [(ngModel)]="o.local" placeholder="Endereço completo" /></label>
+          <label>
+            Data do evento
+            <input name="data_evento" type="date" [(ngModel)]="o.data_evento" (ngModelChange)="atualizarDisponibilidade()" required />
+          </label>
+          <label>
+            Retorno previsto
+            <input name="retorno_previsto" type="datetime-local" [(ngModel)]="o.retorno_previsto" (ngModelChange)="atualizarDisponibilidade()" />
+          </label>
+          <label>
+            Saída do galpão
+            <input name="hora_saida" type="time" [(ngModel)]="o.hora_saida" (ngModelChange)="atualizarDisponibilidade()" />
+          </label>
+          <label>Montagem <input name="hora_montagem" type="time" [(ngModel)]="o.hora_montagem" /></label>
+          <label>Início do evento <input name="hora_evento" type="time" [(ngModel)]="o.hora_evento" /></label>
+          <label>
+            Status
+            <select name="status" [(ngModel)]="o.status">
+              <option value="aberta">Aberta</option>
+              <option value="saiu">Saiu</option>
+              <option value="voltou">Voltou</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      @if (marca === "connect") {
+        <div class="cartao largo destaque-rafael">
+          <h2>DJ Rafael Justen</h2>
+          <label class="check">
+            <input name="dj_rafael" type="checkbox" [(ngModel)]="o.dj_rafael" />
+            Rafael toca neste evento
+          </label>
+          @if (rafaelOcupado()) {
+            <p class="erro" role="alert">Rafael já toca neste período: {{ rafaelOcupado() }}.</p>
+          }
+          @if (o.dj_rafael) {
+            <div class="grade">
+              <label>Cachê (R$) <input name="cache" type="number" min="0" step="0.01" [(ngModel)]="o.cache" /></label>
+              <label class="check">
+                <input name="cache_recebido" type="checkbox" [(ngModel)]="o.cache_rafael_recebido" />
+                Cachê recebido
+              </label>
+            </div>
+          }
+        </div>
+      }
+
+      <div class="cartao largo">
+        <h2>Material</h2>
+        @if (!o.data_evento) {
+          <p class="aviso">Escolha a data do evento para ver o que está livre.</p>
+        }
+        <div class="linha-add">
+          <label class="cresce">
+            Item
+            <select name="novo_equip" [(ngModel)]="novoItem.equipamento_id">
+              <option [ngValue]="0">Selecione…</option>
+              @for (e of equipamentos(); track e.id) {
+                <option [ngValue]="e.id" [disabled]="o.data_evento && livre(e.id) <= 0">
+                  {{ descricao(e) }}{{ o.data_evento ? " — livre " + livre(e.id) : "" }}
+                </option>
+              }
+            </select>
+          </label>
+          <label class="curto">Qtd <input name="novo_qtd" type="number" min="1" step="1" [(ngModel)]="novoItem.qtd" /></label>
+          <button type="button" class="secundario" (click)="adicionarItem()">Adicionar</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Item</th><th class="num">Livre</th><th class="num">Qtd</th><th><span class="sr-only">Ações</span></th></tr>
+          </thead>
+          <tbody>
+            @for (i of itens(); track i.equipamento_id) {
+              <tr [class.falta]="o.data_evento && i.qtd > livre(i.equipamento_id)">
+                <td>{{ descricao(equipPorId().get(i.equipamento_id)) }}</td>
+                <td class="num">{{ o.data_evento ? livre(i.equipamento_id) : "—" }}</td>
+                <td class="num">
+                  <input class="qtd" type="number" min="1" step="1" [name]="'qtd' + i.equipamento_id" [(ngModel)]="i.qtd"
+                    [attr.aria-label]="'Quantidade de ' + descricao(equipPorId().get(i.equipamento_id))" />
+                </td>
+                <td class="acoes"><button type="button" class="perigo" (click)="removerItem(i)">Remover</button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4">Nenhum item na OS.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cartao largo">
+        <h2>Veículos</h2>
+        <div class="linha-add">
+          <label class="cresce">
+            Veículo
+            <select name="novo_veiculo" [(ngModel)]="novoVeiculo.veiculo_id">
+              <option [ngValue]="0">Selecione…</option>
+              @for (v of veiculos(); track v.id) {
+                <option [ngValue]="v.id" [disabled]="veiculosOcupados().has(v.id)">
+                  {{ v.modelo }} {{ v.placa ?? "" }}{{ veiculosOcupados().has(v.id) ? " — ocupado: " + veiculosOcupados().get(v.id) : "" }}
+                </option>
+              }
+            </select>
+          </label>
+          <label class="cresce">
+            Motorista
+            <select name="novo_motorista" [(ngModel)]="novoVeiculo.motorista_id">
+              <option [ngValue]="0">—</option>
+              @for (p of pessoas(); track p.id) {
+                <option [ngValue]="p.id" [disabled]="pessoasOcupadas().has(p.id)">
+                  {{ p.nome }}{{ pessoasOcupadas().has(p.id) ? " — ocupado: " + pessoasOcupadas().get(p.id) : "" }}
+                </option>
+              }
+            </select>
+          </label>
+          <button type="button" class="secundario" (click)="adicionarVeiculo()">Adicionar</button>
+        </div>
+        <table>
+          <tbody>
+            @for (v of veiculosOs(); track v.veiculo_id) {
+              <tr>
+                <td>{{ veiculoPorId().get(v.veiculo_id)?.modelo }} {{ veiculoPorId().get(v.veiculo_id)?.placa ?? "" }}</td>
+                <td>Motorista: {{ v.motorista_id ? pessoaPorId().get(v.motorista_id)?.nome : "—" }}</td>
+                <td class="acoes"><button type="button" class="perigo" (click)="removerVeiculo(v)">Remover</button></td>
+              </tr>
+            } @empty {
+              <tr><td>Nenhum veículo na OS.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cartao largo">
+        <h2>Equipe</h2>
+        <div class="linha-add">
+          <label class="cresce">
+            Pessoa
+            <select name="novo_membro" [(ngModel)]="novoMembro.pessoa_id">
+              <option [ngValue]="0">Selecione…</option>
+              @for (p of pessoas(); track p.id) {
+                <option [ngValue]="p.id" [disabled]="pessoasOcupadas().has(p.id)">
+                  {{ p.nome }}{{ pessoasOcupadas().has(p.id) ? " — ocupado: " + pessoasOcupadas().get(p.id) : "" }}
+                </option>
+              }
+            </select>
+          </label>
+          <label class="cresce">Função <input name="novo_funcao" [(ngModel)]="novoMembro.funcao" placeholder="Técnico de som, montagem…" /></label>
+          <button type="button" class="secundario" (click)="adicionarMembro()">Adicionar</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Pessoa</th><th>Função</th><th class="num">Valor (R$)</th><th>Pago</th><th><span class="sr-only">Ações</span></th></tr>
+          </thead>
+          <tbody>
+            @for (m of equipe(); track m.pessoa_id) {
+              <tr>
+                <td>{{ pessoaPorId().get(m.pessoa_id)?.nome }}</td>
+                <td><input [name]="'funcao' + m.pessoa_id" [(ngModel)]="m.funcao" aria-label="Função" /></td>
+                <td class="num">
+                  <input class="qtd" type="number" min="0" step="0.01" [name]="'valor' + m.pessoa_id" [(ngModel)]="m.valor" aria-label="Valor" />
+                </td>
+                <td><input type="checkbox" [name]="'pago' + m.pessoa_id" [(ngModel)]="m.pago" aria-label="Pago" /></td>
+                <td class="acoes"><button type="button" class="perigo" (click)="removerMembro(m)">Remover</button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5">Ninguém escalado.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cartao largo">
+        <label>Observações <textarea name="obs" rows="3" [(ngModel)]="o.obs"></textarea></label>
+      </div>
+
+      @if (erro()) {
+        <p class="erro" role="alert">{{ erro() }}</p>
+      }
+      <div class="acoes rodape-form">
+        <a class="botao secundario" [routerLink]="['/', marca, 'os']">Cancelar</a>
+        <button type="submit" [disabled]="salvando()">{{ salvando() ? "Salvando…" : "Salvar OS" }}</button>
+      </div>
+    </form>
+  } @else if (erro()) {
+    <p class="erro" role="alert">{{ erro() }}</p>
+  }
+</section>

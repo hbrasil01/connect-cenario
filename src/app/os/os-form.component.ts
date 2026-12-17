@@ -1,0 +1,337 @@
+import { Component, computed, inject, signal } from "@angular/core";
+import { FormsModule } from "@angular/forms";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
+import type { Conexao } from "../banco";
+import { db, Marca, paraCentavos, reais } from "../db";
+
+class Conflito extends Error {}
+import { ITEM_LIVRE_SQL, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
+
+interface Ocupado { id: number; os_id: number; cliente: string }
+// id → "OS nº 12 (Ana)": onde a pessoa/veículo já está no período.
+const ondeEsta = (linhas: Ocupado[]) => new Map(linhas.map((l) => [l.id, `OS nº ${l.os_id} (${l.cliente})`]));
+
+interface Cabecalho {
+  id: number; // 0 = OS nova
+  cliente: string;
+  contato: string;
+  local: string;
+  data_evento: string;
+  hora_saida: string;
+  hora_montagem: string;
+  hora_evento: string;
+  retorno_previsto: string; // AAAA-MM-DDTHH:MM (datetime-local)
+  status: string;
+  obs: string;
+  dj_rafael: boolean;
+  cache: number | null; // reais
+  cache_rafael_recebido: boolean;
+}
+
+interface Equip {
+  id: number;
+  categoria: string;
+  nome: string;
+  modelo: string | null;
+  cor: string | null;
+  tamanho: string | null;
+  qtd_total: number;
+}
+interface Item { equipamento_id: number; qtd: number }
+interface ItemVeiculo { veiculo_id: number; motorista_id: number | null }
+interface Membro { pessoa_id: number; funcao: string; valor: number | null; pago: boolean }
+interface Pessoa { id: number; nome: string; valor_padrao_centavos: number | null }
+interface Veiculo { id: number; modelo: string; placa: string | null }
+
+const txt = (s: string | null) => s ?? "";
+const nulo = (s: string) => s.trim() || null;
+
+@Component({
+  selector: "app-os-form",
+  imports: [FormsModule, RouterLink],
+  templateUrl: "./os-form.component.html",
+})
+export class OsFormComponent {
+  private router = inject(Router);
+  private rota = inject(ActivatedRoute).snapshot;
+  marca: Marca = this.rota.data["marca"];
+  reais = reais;
+
+  os = signal<Cabecalho | null>(null);
+  itens = signal<Item[]>([]);
+  veiculosOs = signal<ItemVeiculo[]>([]);
+  equipe = signal<Membro[]>([]);
+
+  equipamentos = signal<Equip[]>([]);
+  pessoas = signal<Pessoa[]>([]);
+  veiculos = signal<Veiculo[]>([]);
+  disponivel = signal(new Map<number, number>());
+  pessoasOcupadas = signal(new Map<number, string>());
+  veiculosOcupados = signal(new Map<number, string>());
+  rafaelOcupado = signal(""); // "" = livre
+
+  // Campos de "adicionar"
+  novoItem = { equipamento_id: 0, qtd: 1 };
+  novoVeiculo = { veiculo_id: 0, motorista_id: 0 };
+  novoMembro = { pessoa_id: 0, funcao: "" };
+
+  erro = signal("");
+  salvando = signal(false);
+
+  equipPorId = computed(() => new Map(this.equipamentos().map((e) => [e.id, e])));
+  pessoaPorId = computed(() => new Map(this.pessoas().map((p) => [p.id, p])));
+  veiculoPorId = computed(() => new Map(this.veiculos().map((v) => [v.id, v])));
+
+  constructor() {
+    this.carregar();
+  }
+
+  descricao(e: Equip | undefined) {
+    if (!e) return "?";
+    return [e.categoria, "–", e.nome, e.modelo, e.cor, e.tamanho].filter(Boolean).join(" ");
+  }
+
+  // Livre no período, já descontando o que esta OS pede (para mostrar o saldo ao adicionar).
+  livre(equipamentoId: number) {
+    return this.disponivel().get(equipamentoId) ?? 0;
+  }
+
+  async carregar() {
+    const conn = await db;
+    const [equipamentos, pessoas, veiculos] = await Promise.all([
+      conn.select<Equip[]>(
+        `SELECT id, categoria, nome, modelo, cor, tamanho, qtd_total FROM equipamentos
+         WHERE marca = $1 ORDER BY categoria, nome, modelo`,
+        [this.marca],
+      ),
+      conn.select<Pessoa[]>("SELECT id, nome, valor_padrao_centavos FROM pessoas ORDER BY nome"),
+      conn.select<Veiculo[]>("SELECT id, modelo, placa FROM veiculos ORDER BY modelo"),
+    ]);
+    this.equipamentos.set(equipamentos);
+    this.pessoas.set(pessoas);
+    this.veiculos.set(veiculos);
+
+    const id = Number(this.rota.paramMap.get("id") ?? 0);
+    if (!id) {
+      this.os.set({
+        id: 0, cliente: "", contato: "", local: "", data_evento: "", hora_saida: "", hora_montagem: "",
+        hora_evento: "", retorno_previsto: "", status: "aberta", obs: "",
+        dj_rafael: false, cache: null, cache_rafael_recebido: false,
+      });
+      return;
+    }
+
+    const [o] = await conn.select<any[]>("SELECT * FROM os WHERE id = $1 AND marca = $2", [id, this.marca]);
+    if (!o) {
+      this.erro.set(`OS nº ${id} não encontrada.`);
+      return;
+    }
+    this.os.set({
+      id: o.id, cliente: o.cliente, contato: txt(o.contato), local: txt(o.local), data_evento: o.data_evento,
+      hora_saida: txt(o.hora_saida), hora_montagem: txt(o.hora_montagem), hora_evento: txt(o.hora_evento),
+      retorno_previsto: txt(o.retorno_previsto), status: o.status, obs: txt(o.obs),
+      dj_rafael: !!o.dj_rafael, cache: o.cache_rafael_centavos == null ? null : o.cache_rafael_centavos / 100,
+      cache_rafael_recebido: !!o.cache_rafael_recebido,
+    });
+    const [itens, vs, eq] = await Promise.all([
+      conn.select<Item[]>("SELECT equipamento_id, qtd FROM os_itens WHERE os_id = $1", [id]),
+      conn.select<ItemVeiculo[]>("SELECT veiculo_id, motorista_id FROM os_veiculos WHERE os_id = $1", [id]),
+      conn.select<any[]>("SELECT pessoa_id, funcao, valor_pago_centavos, pago FROM os_equipe WHERE os_id = $1", [id]),
+    ]);
+    this.itens.set(itens);
+    this.veiculosOs.set(vs);
+    this.equipe.set(
+      eq.map((m) => ({
+        pessoa_id: m.pessoa_id,
+        funcao: txt(m.funcao),
+        valor: m.valor_pago_centavos == null ? null : m.valor_pago_centavos / 100,
+        pago: !!m.pago,
+      })),
+    );
+    await this.atualizarDisponibilidade();
+  }
+
+  // Recalcula o que está livre e quem está ocupado no período desta OS (em todas as empresas).
+  // `conn` = transação quando chamado de salvar(); em sequência porque uma transação remota não aceita consultas em paralelo.
+  async atualizarDisponibilidade(conn?: Conexao) {
+    const o = this.os();
+    if (!o?.data_evento) {
+      this.disponivel.set(new Map());
+      this.pessoasOcupadas.set(new Map());
+      this.veiculosOcupados.set(new Map());
+      this.rafaelOcupado.set("");
+      return;
+    }
+    const { inicio, fim } = periodoOs(o);
+    const p = [o.id, inicio, fim];
+    const c = conn ?? (await db);
+    const itens = await c.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [...p, this.marca]);
+    const pessoas = await c.select<Ocupado[]>(PESSOAS_OCUPADAS_SQL, p);
+    const veiculos = await c.select<Ocupado[]>(VEICULOS_OCUPADOS_SQL, p);
+    const rafael = await c.select<{ os_id: number; cliente: string }[]>(RAFAEL_OCUPADO_SQL, p);
+    this.disponivel.set(new Map(itens.map((l) => [l.id, l.disponivel])));
+    this.pessoasOcupadas.set(ondeEsta(pessoas));
+    this.veiculosOcupados.set(ondeEsta(veiculos));
+    this.rafaelOcupado.set(rafael.map((r) => `OS nº ${r.os_id} (${r.cliente})`).join(", "));
+  }
+
+  adicionarItem() {
+    const { equipamento_id, qtd } = this.novoItem;
+    const q = Number(qtd);
+    if (!equipamento_id || !Number.isInteger(q) || q <= 0) return;
+    const existente = this.itens().find((i) => i.equipamento_id === equipamento_id);
+    if (existente) {
+      existente.qtd += q;
+      this.itens.set([...this.itens()]);
+    } else {
+      this.itens.set([...this.itens(), { equipamento_id, qtd: q }]);
+    }
+    this.novoItem = { equipamento_id: 0, qtd: 1 };
+  }
+
+  removerItem(i: Item) {
+    this.itens.set(this.itens().filter((x) => x !== i));
+  }
+
+  adicionarVeiculo() {
+    const { veiculo_id, motorista_id } = this.novoVeiculo;
+    if (!veiculo_id || this.veiculosOs().some((v) => v.veiculo_id === veiculo_id)) return;
+    this.veiculosOs.set([...this.veiculosOs(), { veiculo_id, motorista_id: motorista_id || null }]);
+    this.novoVeiculo = { veiculo_id: 0, motorista_id: 0 };
+  }
+
+  removerVeiculo(v: ItemVeiculo) {
+    this.veiculosOs.set(this.veiculosOs().filter((x) => x !== v));
+  }
+
+  adicionarMembro() {
+    const { pessoa_id, funcao } = this.novoMembro;
+    if (!pessoa_id || this.equipe().some((m) => m.pessoa_id === pessoa_id)) return;
+    const padrao = this.pessoaPorId().get(pessoa_id)?.valor_padrao_centavos;
+    this.equipe.set([
+      ...this.equipe(),
+      { pessoa_id, funcao: funcao.trim(), valor: padrao == null ? null : padrao / 100, pago: false },
+    ]);
+    this.novoMembro = { pessoa_id: 0, funcao: "" };
+  }
+
+  removerMembro(m: Membro) {
+    this.equipe.set(this.equipe().filter((x) => x !== m));
+  }
+
+  // Validação de tudo o que o banco não pega sozinho. Retorna a mensagem de erro, ou "" se ok.
+  private validar(o: Cabecalho): string {
+    if (!o.cliente.trim()) return "Informe o cliente.";
+    if (!o.data_evento) return "Informe a data do evento.";
+    const { inicio, fim } = periodoOs(o);
+    if (fim <= inicio) return "O retorno previsto precisa ser depois da saída.";
+    for (const i of this.itens()) {
+      if (!Number.isInteger(Number(i.qtd)) || Number(i.qtd) <= 0)
+        return `Quantidade inválida em ${this.descricao(this.equipPorId().get(i.equipamento_id))}.`;
+    }
+    for (const m of this.equipe()) {
+      const v = paraCentavos(m.valor);
+      if (v !== null && (Number.isNaN(v) || v < 0))
+        return `Valor inválido para ${this.pessoaPorId().get(m.pessoa_id)?.nome}.`;
+    }
+    const cache = paraCentavos(o.cache);
+    if (o.dj_rafael && cache !== null && (Number.isNaN(cache) || cache < 0)) return "Cachê inválido.";
+    return "";
+  }
+
+  async salvar() {
+    const o = this.os()!;
+    const erro = this.validar(o);
+    if (erro) {
+      this.erro.set(erro);
+      return;
+    }
+
+    this.salvando.set(true);
+    this.erro.set("");
+    try {
+      const conn = await db;
+      await conn.transacao(async (tx) => {
+        // Regras conferidas DENTRO da transação de escrita: ninguém grava entre a conferência e a gravação.
+        await this.atualizarDisponibilidade(tx);
+        const conflitos = this.conflitos(o);
+        if (conflitos.length) throw new Conflito(`Não dá para salvar — conflito no período: ${conflitos.join("; ")}.`);
+        await this.gravar(tx, o);
+      });
+      this.router.navigate(["/", this.marca, "os"]);
+    } catch (e) {
+      this.erro.set(e instanceof Conflito ? e.message : `Erro ao salvar: ${e}`);
+    } finally {
+      this.salvando.set(false);
+    }
+  }
+
+  // Regras de ouro. OS que já voltou é registro do passado: não bloqueia.
+  // Dentro da mesma OS, motorista na equipe é permitido (ele ajuda na montagem); só conflita com OUTRAS OS.
+  private conflitos(o: Cabecalho): string[] {
+    if (o.status === "voltou") return [];
+    const nome = (id: number) => this.pessoaPorId().get(id)?.nome;
+    return [
+      ...this.itens()
+        .filter((i) => Number(i.qtd) > this.livre(i.equipamento_id))
+        .map((i) => `${this.descricao(this.equipPorId().get(i.equipamento_id))}: pedido ${i.qtd}, livre ${this.livre(i.equipamento_id)}`),
+      ...(this.marca === "connect" && o.dj_rafael && this.rafaelOcupado()
+        ? [`DJ Rafael Justen já toca em ${this.rafaelOcupado()}`]
+        : []),
+      ...this.veiculosOs().flatMap((v) => [
+        ...(this.veiculosOcupados().has(v.veiculo_id)
+          ? [`${this.veiculoPorId().get(v.veiculo_id)?.modelo} já está em ${this.veiculosOcupados().get(v.veiculo_id)}`]
+          : []),
+        ...(v.motorista_id && this.pessoasOcupadas().has(v.motorista_id)
+          ? [`${nome(v.motorista_id)} já está em ${this.pessoasOcupadas().get(v.motorista_id)}`]
+          : []),
+      ]),
+      ...this.equipe()
+        .filter((m) => this.pessoasOcupadas().has(m.pessoa_id))
+        .map((m) => `${nome(m.pessoa_id)} já está em ${this.pessoasOcupadas().get(m.pessoa_id)}`),
+    ];
+  }
+
+  private async gravar(conn: Conexao, o: Cabecalho) {
+    const rafael = this.marca === "connect" && o.dj_rafael;
+    const cab = [
+      o.cliente.trim(), nulo(o.contato), nulo(o.local), o.data_evento, nulo(o.hora_saida), nulo(o.hora_montagem),
+      nulo(o.hora_evento), nulo(o.retorno_previsto), o.status, nulo(o.obs),
+      rafael ? 1 : 0, rafael ? paraCentavos(o.cache) : null, rafael && o.cache_rafael_recebido ? 1 : 0,
+    ];
+    let id = o.id;
+    if (id) {
+      await conn.execute(
+        `UPDATE os SET cliente=$1, contato=$2, local=$3, data_evento=$4, hora_saida=$5, hora_montagem=$6,
+         hora_evento=$7, retorno_previsto=$8, status=$9, obs=$10, dj_rafael=$11, cache_rafael_centavos=$12,
+         cache_rafael_recebido=$13 WHERE id=$14`,
+        [...cab, id],
+      );
+    } else {
+      const r = await conn.execute(
+        `INSERT INTO os (cliente, contato, local, data_evento, hora_saida, hora_montagem, hora_evento,
+         retorno_previsto, status, obs, dj_rafael, cache_rafael_centavos, cache_rafael_recebido, marca)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+        [...cab, this.marca],
+      );
+      id = r.lastInsertId;
+    }
+
+    // Filhos são apagados e regravados; seguro porque roda dentro da transação de salvar().
+    for (const t of ["os_itens", "os_veiculos", "os_equipe"]) {
+      await conn.execute(`DELETE FROM ${t} WHERE os_id = $1`, [id]);
+    }
+    for (const i of this.itens()) {
+      await conn.execute("INSERT INTO os_itens (os_id, equipamento_id, qtd) VALUES ($1, $2, $3)", [id, i.equipamento_id, Number(i.qtd)]);
+    }
+    for (const v of this.veiculosOs()) {
+      await conn.execute("INSERT INTO os_veiculos (os_id, veiculo_id, motorista_id) VALUES ($1, $2, $3)", [id, v.veiculo_id, v.motorista_id]);
+    }
+    for (const m of this.equipe()) {
+      await conn.execute(
+        "INSERT INTO os_equipe (os_id, pessoa_id, funcao, valor_pago_centavos, pago) VALUES ($1, $2, $3, $4, $5)",
+        [id, m.pessoa_id, nulo(m.funcao), paraCentavos(m.valor), m.pago ? 1 : 0],
+      );
+    }
+  }
+}

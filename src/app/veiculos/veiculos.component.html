@@ -1,0 +1,58 @@
+<section>
+  <header class="topo">
+    <h1>Veículos</h1>
+    <button type="button" (click)="novo()">+ Novo veículo</button>
+  </header>
+
+  @if (editando(); as v) {
+    <form class="cartao" (ngSubmit)="salvar()">
+      <h2>{{ v.id ? "Editar veículo" : "Novo veículo" }}</h2>
+      <label>
+        Modelo
+        <input name="modelo" [(ngModel)]="v.modelo" placeholder="Ex.: HR, Fiorino, Hilux" required />
+      </label>
+      <label>
+        Placa
+        <input name="placa" [(ngModel)]="v.placa" maxlength="8" placeholder="ABC1D23" />
+      </label>
+      @if (erro()) {
+        <p class="erro" role="alert">{{ erro() }}</p>
+      }
+      <div class="acoes">
+        <button type="submit">Salvar</button>
+        <button type="button" class="secundario" (click)="editando.set(null)">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <label class="busca">
+    Buscar
+    <input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Modelo ou placa" />
+  </label>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Modelo</th>
+        <th>Placa</th>
+        <th><span class="sr-only">Ações</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of filtrados(); track item.id) {
+        <tr>
+          <td>{{ item.modelo }}</td>
+          <td>{{ item.placa ?? "—" }}</td>
+          <td class="acoes">
+            <button type="button" class="secundario" (click)="editar(item)">Editar</button>
+            <button type="button" class="perigo" (click)="excluir(item)">Excluir</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="3">Nenhum veículo {{ busca() ? "encontrado" : "cadastrado" }}.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

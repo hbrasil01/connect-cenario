@@ -1,0 +1,68 @@
+<section>
+  <header class="topo">
+    <h1>{{ titulo }}</h1>
+    <a class="botao" [routerLink]="['/', marca, 'os', 'nova']">+ Nova OS</a>
+  </header>
+
+  <div class="filtros">
+    <label class="busca">
+      Buscar
+      <input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Nº, cliente ou local" />
+    </label>
+    <label>
+      Período
+      <select [ngModel]="periodo()" (ngModelChange)="periodo.set($event)">
+        <option value="proximas">Próximas</option>
+        <option value="passadas">Passadas</option>
+        <option value="todas">Todas</option>
+      </select>
+    </label>
+    <label>
+      Status
+      <select [ngModel]="status()" (ngModelChange)="status.set($event)">
+        <option value="">Todos</option>
+        <option value="aberta">Aberta</option>
+        <option value="saiu">Saiu</option>
+        <option value="voltou">Voltou</option>
+      </select>
+    </label>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="num">Nº</th>
+        <th>Data</th>
+        <th>Cliente</th>
+        <th>Local</th>
+        <th>Status</th>
+        @if (marca === "connect") {
+          <th>DJ</th>
+        }
+        <th><span class="sr-only">Ações</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (o of filtrados(); track o.id) {
+        <tr>
+          <td class="num">{{ o.id }}</td>
+          <td>{{ dataBR(o.data_evento) }}</td>
+          <td>{{ o.cliente }}</td>
+          <td>{{ o.local ?? "—" }}</td>
+          <td><span class="status" [attr.data-status]="o.status">{{ STATUS_OS[o.status] }}</span></td>
+          @if (marca === "connect") {
+            <td>{{ o.dj_rafael ? "Rafael Justen" : "—" }}</td>
+          }
+          <td class="acoes">
+            <a class="botao secundario" [routerLink]="['/', marca, 'os', o.id]">Abrir</a>
+            <button type="button" class="perigo" (click)="excluir(o)">Excluir</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td [attr.colspan]="marca === 'connect' ? 7 : 6">Nenhuma OS encontrada.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

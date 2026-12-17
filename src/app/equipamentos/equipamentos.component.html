@@ -1,0 +1,110 @@
+<section>
+  <header class="topo">
+    <h1>{{ titulo }}</h1>
+    <button type="button" (click)="novo()">+ Novo item</button>
+  </header>
+
+  @if (editando(); as e) {
+    <form class="cartao largo" (ngSubmit)="salvar()">
+      <h2>{{ e.id ? "Editar item" : "Novo item" }}</h2>
+      <div class="grade">
+        <label>
+          Categoria
+          <input name="categoria" [(ngModel)]="e.categoria" list="lista-categorias" placeholder="Ex.: Som, Lustre, Cortina" required />
+        </label>
+        <label>
+          Nome
+          <input name="nome" [(ngModel)]="e.nome" placeholder="Ex.: Caixa ativa, Lustre gota" required />
+        </label>
+        <label>
+          Modelo
+          <input name="modelo" [(ngModel)]="e.modelo" placeholder="Ex.: JBL EON 715" />
+        </label>
+        <label>
+          Cor
+          <input name="cor" [(ngModel)]="e.cor" placeholder="Ex.: Dourado" />
+        </label>
+        <label>
+          Tamanho
+          <input name="tamanho" [(ngModel)]="e.tamanho" placeholder="Ex.: G 80 cm, 3×6 m" />
+        </label>
+        <label>
+          Material
+          <input name="material" [(ngModel)]="e.material" placeholder="Ex.: Cristal, Voil" />
+        </label>
+        <label>
+          Quantidade total
+          <input name="qtd_total" type="number" min="0" step="1" [(ngModel)]="e.qtd_total" required />
+        </label>
+        <label>
+          Observação
+          <input name="obs" [(ngModel)]="e.obs" />
+        </label>
+      </div>
+      <datalist id="lista-categorias">
+        @for (c of categorias(); track c) {
+          <option [value]="c"></option>
+        }
+      </datalist>
+      @if (erro()) {
+        <p class="erro" role="alert">{{ erro() }}</p>
+      }
+      <div class="acoes">
+        <button type="submit">Salvar</button>
+        <button type="button" class="secundario" (click)="editando.set(null)">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="filtros">
+    <label class="busca">
+      Buscar
+      <input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Nome, modelo, cor, material" />
+    </label>
+    <label>
+      Categoria
+      <select [ngModel]="categoria()" (ngModelChange)="categoria.set($event)">
+        <option value="">Todas</option>
+        @for (c of categorias(); track c) {
+          <option [value]="c">{{ c }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Categoria</th>
+        <th>Nome</th>
+        <th>Modelo</th>
+        <th>Cor</th>
+        <th>Tamanho</th>
+        <th>Material</th>
+        <th class="num">Qtd</th>
+        <th><span class="sr-only">Ações</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of filtrados(); track item.id) {
+        <tr>
+          <td>{{ item.categoria }}</td>
+          <td>{{ item.nome }}</td>
+          <td>{{ item.modelo ?? "—" }}</td>
+          <td>{{ item.cor ?? "—" }}</td>
+          <td>{{ item.tamanho ?? "—" }}</td>
+          <td>{{ item.material ?? "—" }}</td>
+          <td class="num">{{ item.qtd_total }}</td>
+          <td class="acoes">
+            <button type="button" class="secundario" (click)="editar(item)">Editar</button>
+            <button type="button" class="perigo" (click)="excluir(item)">Excluir</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="8">Nenhum item {{ busca() || categoria() ? "encontrado" : "cadastrado" }}.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

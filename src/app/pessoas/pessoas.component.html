@@ -1,0 +1,85 @@
+<section>
+  <header class="topo">
+    <h1>Pessoas</h1>
+    <button type="button" (click)="novo()">+ Nova pessoa</button>
+  </header>
+
+  @if (editando(); as p) {
+    <form class="cartao largo" (ngSubmit)="salvar()">
+      <h2>{{ p.id ? "Editar pessoa" : "Nova pessoa" }}</h2>
+      <div class="grade">
+        <label>
+          Nome
+          <input name="nome" [(ngModel)]="p.nome" required />
+        </label>
+        <label>
+          Telefone
+          <input name="telefone" type="tel" [(ngModel)]="p.telefone" placeholder="(11) 98765-4321" />
+        </label>
+        <label>
+          Tipo
+          <select name="tipo" [(ngModel)]="p.tipo">
+            <option value="freelancer">Freelancer</option>
+            <option value="fixo">Fixo</option>
+          </select>
+        </label>
+        <label>
+          Valor padrão por evento (R$)
+          <input name="valor" type="number" min="0" step="0.01" [(ngModel)]="p.valor" placeholder="150,00" />
+        </label>
+      </div>
+      @if (erro()) {
+        <p class="erro" role="alert">{{ erro() }}</p>
+      }
+      <div class="acoes">
+        <button type="submit">Salvar</button>
+        <button type="button" class="secundario" (click)="editando.set(null)">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="filtros">
+    <label class="busca">
+      Buscar
+      <input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Nome ou telefone" />
+    </label>
+    <label>
+      Tipo
+      <select [ngModel]="tipo()" (ngModelChange)="tipo.set($event)">
+        <option value="">Todos</option>
+        <option value="fixo">Fixo</option>
+        <option value="freelancer">Freelancer</option>
+      </select>
+    </label>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Nome</th>
+        <th>Telefone</th>
+        <th>Tipo</th>
+        <th class="num">Valor padrão</th>
+        <th><span class="sr-only">Ações</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (item of filtrados(); track item.id) {
+        <tr>
+          <td>{{ item.nome }}</td>
+          <td>{{ item.telefone ?? "—" }}</td>
+          <td>{{ item.tipo === "fixo" ? "Fixo" : "Freelancer" }}</td>
+          <td class="num">{{ reais(item.valor_padrao_centavos) }}</td>
+          <td class="acoes">
+            <button type="button" class="secundario" (click)="editar(item)">Editar</button>
+            <button type="button" class="perigo" (click)="excluir(item)">Excluir</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="5">Nenhuma pessoa {{ busca() || tipo() ? "encontrada" : "cadastrada" }}.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
