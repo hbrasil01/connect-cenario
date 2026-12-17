@@ -11,6 +11,7 @@ const NOME_TABELA: Record<string, string> = {
   veiculos: "Veículo",
   locais: "Local",
   usuarios: "Usuário",
+  modelos: "Layout",
 };
 
 @Component({

@@ -151,6 +151,10 @@ export class EquipamentosComponent {
         alert("Este item está em uma OS e não pode ser excluído. Ajuste a quantidade em vez disso.");
         return;
       }
+      if (await emUso(conn, "modelo_itens", "equipamento_id", i.id)) {
+        alert("Este item está no layout de algum local. Atualize o layout sem ele antes de excluir.");
+        return;
+      }
       await conn.execute("DELETE FROM equipamentos WHERE id = $1", [i.id]);
       await this.carregar();
     } catch (err) {

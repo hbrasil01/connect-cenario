@@ -24,6 +24,8 @@ export class OsListaComponent {
   titulo = this.marca === "connect" ? "OS Connect" : "OS Cenário";
 
   lista = signal<OsResumo[]>([]);
+  // Locais com layout (modelo) desta empresa: atalho para abrir a OS já preenchida.
+  layouts = signal<{ local_id: number; nome: string; itens: number }[]>([]);
   busca = signal("");
   periodo = signal<"proximas" | "passadas" | "todas">("proximas");
   status = signal("");
@@ -46,6 +48,14 @@ export class OsListaComponent {
 
   async carregar() {
     const conn = await db;
+    this.layouts.set(
+      await conn.select(
+        `SELECT m.local_id, l.nome, COUNT(mi.equipamento_id) AS itens
+         FROM modelos m JOIN locais l ON l.id = m.local_id LEFT JOIN modelo_itens mi ON mi.modelo_id = m.id
+         WHERE m.marca = $1 GROUP BY m.id ORDER BY l.nome`,
+        [this.marca],
+      ),
+    );
     this.lista.set(
       await conn.select<OsResumo[]>(
         `SELECT id, cliente, local, data_evento, status, dj_rafael

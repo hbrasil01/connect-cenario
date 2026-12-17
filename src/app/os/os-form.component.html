@@ -21,10 +21,23 @@
             <input name="local" [(ngModel)]="o.local" list="lista-locais" placeholder="Comece a digitar o nome do local (ex.: Quinta do Bosque)" />
           </label>
           <datalist id="lista-locais">
-            @for (l of locais(); track l) {
-              <option [value]="l"></option>
+            @for (l of locais(); track l.id) {
+              <option [value]="l.texto"></option>
             }
           </datalist>
+          @if (localDaOs(); as l) {
+            <div class="inteiro modelo-barra">
+              @if (modeloDoLocal(); as m) {
+                <span><strong>{{ l.nome }}</strong> tem layout ({{ m.itens }} itens).</span>
+                <button type="button" class="secundario" (click)="usarModelo()">Usar layout</button>
+              } @else {
+                <span class="aviso">{{ l.nome }} ainda não tem layout.</span>
+              }
+              <button type="button" class="secundario" (click)="salvarComoModelo()">
+                {{ modeloDoLocal() ? "Atualizar layout com esta OS" : "Salvar como layout deste local" }}
+              </button>
+            </div>
+          }
           <label>
             Data da montagem
             <input name="data_montagem" type="date" [max]="o.data_evento" [(ngModel)]="o.data_montagem" (ngModelChange)="atualizarDisponibilidade()" />
@@ -239,8 +252,12 @@
       @if (erro()) {
         <p class="erro" role="alert">{{ erro() }}</p>
       }
+      @if (aviso()) {
+        <p class="ok" role="status">{{ aviso() }}</p>
+      }
       <div class="acoes rodape-form">
         <a class="botao secundario" [routerLink]="['/', marca, 'os']">Cancelar</a>
+        <button type="button" class="secundario" [disabled]="salvando()" (click)="salvar(true)">Salvar e imprimir</button>
         <button type="submit" [disabled]="salvando()">{{ salvando() ? "Salvando…" : "Salvar OS" }}</button>
       </div>
     </form>

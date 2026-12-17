@@ -238,6 +238,51 @@ td input:not([type="checkbox"]) { padding: 0.3rem 0.5rem; }
 tr.falta td { background: hsl(0 70% 96%); }
 tr.falta td:first-child { border-left: 3px solid var(--perigo); }
 .aviso { color: var(--texto-suave); font-style: italic; }
+/* Botão "Layouts" na lista de OS: abre a lista de locais com modelo */
+.layouts { position: relative; }
+.layouts summary {
+  list-style: none;
+  cursor: pointer;
+  font-family: var(--titulo-sans);
+  font-size: 0.9rem;
+  font-weight: 500;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  color: var(--noite);
+}
+.layouts summary:hover, .layouts[open] summary { border-color: var(--champagne); background: var(--superficie); }
+.layouts summary::-webkit-details-marker { display: none; }
+.layouts-lista {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 20;
+  min-width: 280px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-top: 3px solid var(--champagne);
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 6px 20px hsl(220 30% 20% / 0.15);
+  padding: 0.4rem 0;
+}
+.layouts-lista a { display: flex; justify-content: space-between; gap: 1rem; padding: 0.55rem 1rem; color: var(--texto); text-decoration: none; }
+.layouts-lista a:hover { background: var(--marfim); }
+.layouts-lista small { color: var(--texto-suave); }
+.layouts-lista .aviso { margin: 0.5rem 1rem; font-size: 0.9rem; }
+.modelo-barra {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  background: var(--marfim);
+  border: 1px dashed var(--champagne);
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.9rem;
+}
+.modelo-barra span { flex: 1; }
+.ok { color: hsl(140 45% 25%); font-weight: 600; }
 .retorno-topo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.5rem; }
 .retorno-topo button { white-space: nowrap; flex-shrink: 0; }
 /* Tabelas largas dentro do cartão rolam no próprio cartão em vez de vazar. */

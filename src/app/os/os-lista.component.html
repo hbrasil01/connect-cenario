@@ -1,7 +1,23 @@
 <section>
   <header class="topo">
     <h1>{{ titulo }}</h1>
-    <a class="botao" [routerLink]="['/', marca, 'os', 'nova']">+ Nova OS</a>
+    <div class="acoes">
+      <details class="layouts">
+        <summary class="botao secundario">Layouts ({{ layouts().length }})</summary>
+        <div class="layouts-lista">
+          @for (l of layouts(); track l.local_id) {
+            <a [routerLink]="['/', marca, 'os', 'nova']" [queryParams]="{ local: l.local_id }">
+              {{ l.nome }} <small>{{ l.itens }} itens</small>
+            </a>
+          } @empty {
+            <p class="aviso">
+              Nenhum layout ainda. Numa OS, escolha o local e clique em "Salvar como layout deste local".
+            </p>
+          }
+        </div>
+      </details>
+      <a class="botao" [routerLink]="['/', marca, 'os', 'nova']">+ Nova OS</a>
+    </div>
   </header>
 
   <div class="filtros">
