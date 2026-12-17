@@ -12,13 +12,13 @@ interface Local {
   endereco: string | null;
   telefone: string | null;
   email: string | null;
-  capacidade: string | null;
   fonte: string | null;
   obs: string | null;
   confirmar: number;
 }
 
-const CAMPOS = ["nome", "tipo", "cidade", "bairro", "endereco", "telefone", "email", "capacidade", "fonte", "obs"] as const;
+const CAMPOS = ["nome", "tipo", "cidade", "bairro", "endereco", "telefone", "email", "fonte", "obs"] as const;
+const N = CAMPOS.length; // confirmar = $N+1, id = $N+2
 const vazio = (s: string | null) => s?.trim() || null;
 
 @Component({
@@ -58,7 +58,7 @@ export class LocaisComponent {
     this.erro.set("");
     this.editando.set({
       id: 0, nome: "", tipo: "", cidade: this.cidade() || "Petrópolis", bairro: "", endereco: "", telefone: "",
-      email: "", capacidade: "", fonte: "", obs: "", confirmar: 0,
+      email: "", fonte: "", obs: "", confirmar: 0,
     });
   }
 
@@ -89,12 +89,12 @@ export class LocaisComponent {
       const conn = await db;
       if (l.id) {
         await conn.execute(
-          `UPDATE locais SET ${CAMPOS.map((c, i) => `${c} = $${i + 1}`).join(", ")}, confirmar = $11 WHERE id = $12`,
+          `UPDATE locais SET ${CAMPOS.map((c, i) => `${c} = $${i + 1}`).join(", ")}, confirmar = $${N + 1} WHERE id = $${N + 2}`,
           [...valores, l.id],
         );
       } else {
         await conn.execute(
-          `INSERT INTO locais (${CAMPOS.join(", ")}, confirmar) VALUES (${CAMPOS.map((_, i) => `$${i + 1}`).join(", ")}, $11)`,
+          `INSERT INTO locais (${CAMPOS.join(", ")}, confirmar) VALUES (${CAMPOS.map((_, i) => `$${i + 1}`).join(", ")}, $${N + 1})`,
           valores,
         );
       }
