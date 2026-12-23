@@ -2,10 +2,11 @@ import { Component, inject, signal } from "@angular/core";
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { db, semConexao, usuario } from "./db";
 import { LoginComponent } from "./login/login.component";
+import { LogoConnectComponent } from "./logo-connect.component";
 
 @Component({
   selector: "app-root",
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, LoginComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LoginComponent, LogoConnectComponent],
   templateUrl: "./app.component.html",
 })
 export class AppComponent {

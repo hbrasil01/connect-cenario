@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { dataBR, db, Marca, STATUS_OS } from "../db";
+import { LogoConnectComponent } from "../logo-connect.component";
 
 interface Cabecalho {
   id: number;
@@ -21,7 +22,7 @@ interface Linha { categoria: string; nome: string; modelo: string | null; cor: s
 // Folha A4 que vai para a equipe: sem valores de pagamento (a folha passa de mão em mão).
 @Component({
   selector: "app-os-impressao",
-  imports: [RouterLink],
+  imports: [RouterLink, LogoConnectComponent],
   templateUrl: "./os-impressao.component.html",
 })
 export class OsImpressaoComponent {
