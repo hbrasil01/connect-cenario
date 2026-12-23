@@ -3,6 +3,7 @@ import { FormsModule } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import type { Conexao } from "../banco";
 import { dataBR, db, emUso, normalizar } from "../db";
+import { avisar, confirmar } from "../dialogo";
 import { ITEM_LIVRE_SQL, RESERVAS_DO_ITEM_SQL } from "../regras";
 
 type Marca = "connect" | "cenario";
@@ -144,21 +145,21 @@ export class EquipamentosComponent {
   }
 
   async excluir(i: Equipamento) {
-    if (!confirm(`Excluir ${i.nome} ${i.modelo ?? ""}?`)) return;
+    if (!(await confirmar(`Excluir ${i.nome} ${i.modelo ?? ""}?`))) return;
     try {
       const conn = await db;
       if (await emUso(conn, "os_itens", "equipamento_id", i.id)) {
-        alert("Este item está em uma OS e não pode ser excluído. Ajuste a quantidade em vez disso.");
+        await avisar("Este item está em uma OS e não pode ser excluído. Ajuste a quantidade em vez disso.");
         return;
       }
       if (await emUso(conn, "modelo_itens", "equipamento_id", i.id)) {
-        alert("Este item está no layout de algum local. Atualize o layout sem ele antes de excluir.");
+        await avisar("Este item está no layout de algum local. Atualize o layout sem ele antes de excluir.");
         return;
       }
       await conn.execute("DELETE FROM equipamentos WHERE id = $1", [i.id]);
       await this.carregar();
     } catch (err) {
-      alert(`Erro ao excluir: ${err}`);
+      await avisar(`Erro ao excluir: ${err}`);
     }
   }
 }

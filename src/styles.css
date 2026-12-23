@@ -209,6 +209,19 @@ a.botao.secundario:hover { border-color: var(--champagne); background: var(--sup
 a.botao:focus-visible, textarea:focus-visible { outline: 3px solid var(--champagne); outline-offset: 2px; }
 button:disabled { opacity: 0.6; cursor: wait; }
 
+/* Confirmação e aviso (src/app/dialogo.ts) */
+.dialogo {
+  max-width: 460px;
+  padding: 1.5rem;
+  border: 1px solid var(--borda);
+  border-top: 3px solid var(--champagne);
+  border-radius: 0 0 8px 8px;
+  background: var(--superficie);
+  color: var(--texto);
+}
+.dialogo::backdrop { background: rgb(15 20 36 / 0.45); }
+.dialogo p { margin: 0 0 1.25rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+
 .sub { font-family: var(--titulo-sans); font-size: 0.85rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--dourado); margin: 0.25rem 0 0; }
 h1 .sub { font-size: 0.8rem; margin-left: 0.5rem; }
 

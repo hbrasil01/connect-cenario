@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { dataBR, db, hoje, Marca, normalizar, STATUS_OS } from "../db";
+import { avisar, confirmar } from "../dialogo";
 
 interface OsResumo {
   id: number;
@@ -66,13 +67,17 @@ export class OsListaComponent {
   }
 
   async excluir(o: OsResumo) {
-    if (!confirm(`Excluir a OS nº ${o.id} (${o.cliente})? Os itens reservados voltam a ficar livres.`)) return;
-    const conn = await db;
-    // Filhos apagados à mão: não dependemos do ON DELETE CASCADE estar ligado no servidor.
-    await conn.transacao(async (tx) => {
-      for (const t of ["os_itens", "os_veiculos", "os_equipe"]) await tx.execute(`DELETE FROM ${t} WHERE os_id = $1`, [o.id]);
-      await tx.execute("DELETE FROM os WHERE id = $1", [o.id]);
-    });
-    await this.carregar();
+    if (!(await confirmar(`Excluir a OS nº ${o.id} (${o.cliente})? Os itens reservados voltam a ficar livres.`))) return;
+    try {
+      const conn = await db;
+      // Filhos apagados à mão: não dependemos do ON DELETE CASCADE estar ligado no servidor.
+      await conn.transacao(async (tx) => {
+        for (const t of ["os_itens", "os_veiculos", "os_equipe"]) await tx.execute(`DELETE FROM ${t} WHERE os_id = $1`, [o.id]);
+        await tx.execute("DELETE FROM os WHERE id = $1", [o.id]);
+      });
+      await this.carregar();
+    } catch (e) {
+      await avisar(`Erro ao excluir: ${e}`);
+    }
   }
 }

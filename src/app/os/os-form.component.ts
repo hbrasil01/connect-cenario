@@ -3,6 +3,7 @@ import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import type { Conexao } from "../banco";
 import { db, Marca, paraCentavos, reais } from "../db";
+import { confirmar } from "../dialogo";
 
 class Conflito extends Error {}
 import { ITEM_LIVRE_SQL, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
@@ -236,7 +237,7 @@ export class OsFormComponent {
   async usarModelo() {
     const m = this.modeloDoLocal();
     if (!m) return;
-    if (this.itens().length && !confirm("Substituir o material desta OS pelo material do layout?")) return;
+    if (this.itens().length && !(await confirmar("Substituir o material desta OS pelo material do layout?", "Substituir"))) return;
     const conn = await db;
     const itens = await conn.select<{ equipamento_id: number; qtd: number }[]>(
       "SELECT equipamento_id, qtd FROM modelo_itens WHERE modelo_id = $1",
@@ -264,7 +265,7 @@ export class OsFormComponent {
     }
     const empresa = this.marca === "connect" ? "Connect" : "Cenário";
     const acao = this.modeloDoLocal() ? "Substituir o layout" : "Criar o layout";
-    if (!confirm(`${acao} de ${local.nome} (${empresa}) com o material e as observações desta OS?`)) return;
+    if (!(await confirmar(`${acao} de ${local.nome} (${empresa}) com o material e as observações desta OS?`, "Salvar layout"))) return;
     try {
       const conn = await db;
       await conn.transacao((tx) => this.gravarLayout(tx, local.id, o));
