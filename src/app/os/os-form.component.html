@@ -91,7 +91,7 @@
       <div class="cartao largo">
         <h2>Material</h2>
         @if (!o.data_evento) {
-          <p class="aviso">Escolha a data do evento para ver o que está livre.</p>
+          <p class="aviso">Escolha a data do evento para ver o que está livre e adicionar material.</p>
         }
         <div class="linha-add">
           <label class="cresce">
@@ -99,8 +99,8 @@
             <select name="novo_equip" [(ngModel)]="novoItem.equipamento_id">
               <option [ngValue]="0">Selecione…</option>
               @for (e of equipamentos(); track e.id) {
-                <option [ngValue]="e.id" [disabled]="o.data_evento && livre(e.id) <= 0">
-                  {{ descricao(e) }}{{ o.data_evento ? " — livre " + livre(e.id) : "" }}
+                <option [ngValue]="e.id" [disabled]="!o.data_evento || restante(e.id) <= 0">
+                  {{ descricao(e) }}{{ situacao(e.id) }}
                 </option>
               }
             </select>
@@ -135,6 +135,9 @@
               <tr [class.falta]="(o.data_evento && o.status !== 'voltou' && i.qtd > livre(i.equipamento_id)) || falta(i) > 0">
                 <td>
                   {{ descricao(equipPorId().get(i.equipamento_id)) }}
+                  @if (o.data_evento && o.status !== "voltou" && i.qtd > livre(i.equipamento_id)) {
+                    <br /><small class="erro">Só {{ livre(i.equipamento_id) }} livre{{ ondeItens().has(i.equipamento_id) ? " · em " + ondeItens().get(i.equipamento_id) : "" }}</small>
+                  }
                   @if (falta(i) > 0) {
                     <br /><small class="erro">Faltou {{ falta(i) }}</small>
                   }

@@ -4,7 +4,7 @@ import { ActivatedRoute } from "@angular/router";
 import type { Conexao } from "../banco";
 import { dataBR, db, emUso, normalizar } from "../db";
 import { avisar, confirmar } from "../dialogo";
-import { ITEM_LIVRE_SQL, RESERVAS_DO_ITEM_SQL } from "../regras";
+import { agora, ITEM_LIVRE_SQL, RESERVAS_DO_ITEM_SQL } from "../regras";
 
 type Marca = "connect" | "cenario";
 
@@ -137,7 +137,7 @@ export class EquipamentosComponent {
     const reservas = await conn.select<{ id: number; cliente: string; inicio: string; fim: string }[]>(RESERVAS_DO_ITEM_SQL, [id]);
     const curtas: string[] = [];
     for (const r of reservas) {
-      const livres = await conn.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [0, r.inicio, r.fim, this.marca]);
+      const livres = await conn.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [0, r.inicio, r.fim, this.marca, agora()]);
       const reservado = totalAtual - (livres.find((l) => l.id === id)?.disponivel ?? totalAtual);
       if (reservado > novoTotal) curtas.push(`OS nº ${r.id} (${r.cliente}, ${dataBR(r.inicio)}): ${reservado} reservados`);
     }

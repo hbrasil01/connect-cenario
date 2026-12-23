@@ -3,12 +3,14 @@ import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { dataBR, db, hoje, Marca, normalizar, STATUS_OS } from "../db";
 import { avisar, confirmar } from "../dialogo";
+import { conflitosDaOs } from "../regras";
 
 interface OsResumo {
   id: number;
   cliente: string;
   local: string | null;
   data_evento: string;
+  data_desmontagem: string | null;
   status: string;
   dj_rafael: number;
 }
@@ -36,12 +38,17 @@ export class OsListaComponent {
     const lista = this.lista().filter(
       (o) =>
         (!this.status() || o.status === this.status()) &&
-        (this.periodo() === "todas" || (this.periodo() === "proximas" ? o.data_evento >= h : o.data_evento < h)) &&
+        (this.periodo() === "todas" || (this.periodo() === "proximas" ? o.data_evento >= h || this.pendente(o) : o.data_evento < h)) &&
         normalizar(`${o.id} ${o.cliente} ${o.local ?? ""}`).includes(b),
     );
     // Próximas: a mais perto primeiro. Passadas/todas: a mais recente primeiro.
     return this.periodo() === "proximas" ? lista.reverse() : lista;
   });
+
+  // Já passou da desmontagem e ninguém marcou que voltou: o material continua preso nesta OS.
+  pendente(o: OsResumo) {
+    return o.status !== "voltou" && (o.data_desmontagem || o.data_evento) < hoje();
+  }
 
   constructor() {
     this.carregar();
@@ -59,11 +66,42 @@ export class OsListaComponent {
     );
     this.lista.set(
       await conn.select<OsResumo[]>(
-        `SELECT id, cliente, local, data_evento, status, dj_rafael
+        `SELECT id, cliente, local, data_evento, data_desmontagem, status, dj_rafael
          FROM os WHERE marca = $1 ORDER BY data_evento DESC, id DESC`,
         [this.marca],
       ),
     );
+  }
+
+  async mudarStatus(o: OsResumo, campo: HTMLSelectElement) {
+    const novo = campo.value;
+    campo.value = o.status; // só muda na tela depois de gravado
+    if (
+      novo === "voltou" &&
+      !(await confirmar(
+        `Todo o material da OS nº ${o.id} (${o.cliente}) voltou?\n\nO que ainda não foi conferido será marcado como devolvido. Se faltou ou quebrou algo, cancele e anote dentro da OS.`,
+        "Tudo voltou",
+      ))
+    ) return;
+    try {
+      const conn = await db;
+      const problema = await conn.transacao(async (tx) => {
+        const [atual] = await tx.select<{ status: string }[]>("SELECT status FROM os WHERE id = $1", [o.id]);
+        if (atual?.status !== o.status) return "Esta OS foi alterada ou excluída em outro computador. Confira a lista atualizada.";
+        // Voltar a ocupar (ou sair do galpão) exige que nada esteja em outra OS.
+        if (novo === "saiu" || o.status === "voltou") {
+          const conflitos = await conflitosDaOs(tx, o.id);
+          if (conflitos.length) return `Não dá para mudar para ${STATUS_OS[novo]}:\n${conflitos.join("\n")}`;
+        }
+        if (novo === "voltou") await tx.execute("UPDATE os_itens SET qtd_retornada = qtd WHERE os_id = $1 AND qtd_retornada IS NULL", [o.id]);
+        await tx.execute("UPDATE os SET status = $1 WHERE id = $2", [novo, o.id]);
+        return "";
+      });
+      if (problema) await avisar(problema);
+      await this.carregar();
+    } catch (e) {
+      await avisar(`Erro ao mudar o status: ${e}`);
+    }
   }
 
   async excluir(o: OsResumo) {

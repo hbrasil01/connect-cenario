@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import {
+  conflitosDaOs,
   ITEM_LIVRE_SQL,
   PESSOAS_OCUPADAS_SQL,
   periodoOs,
@@ -48,8 +49,8 @@ function banco() {
 const rodar = (db: DatabaseSync, sql: string, ...p: (string | number)[]) =>
   db.prepare(sql).all(Object.fromEntries(p.map((v, i) => [String(i + 1), v]))) as any[];
 
-const livre = (db: DatabaseSync, osId: number, ini: string, fim: string, marca: string, item: number) =>
-  rodar(db, ITEM_LIVRE_SQL, osId, ini, fim, marca).find((r) => r.id === item)?.disponivel;
+const livre = (db: DatabaseSync, osId: number, ini: string, fim: string, marca: string, item: number, agora = "2026-12-01T00:00") =>
+  rodar(db, ITEM_LIVRE_SQL, osId, ini, fim, marca, agora).find((r) => r.id === item)?.disponivel;
 
 const sem = { data_montagem: "", data_desmontagem: "" };
 
@@ -130,4 +131,27 @@ test("reservas do item: lista OS não devolvidas com período", () => {
   const db = banco();
   const r = rodar(db, RESERVAS_DO_ITEM_SQL, 2);
   assert.deepEqual(r.map((x) => [x.id, x.inicio, x.fim]), [[11, "2026-12-20T00:00", "2026-12-20T23:59"]], "OS 12 voltou, fica de fora");
+});
+
+test("OS vencida que não voltou segura o material até alguém marcar", () => {
+  const db = banco();
+  const janeiro = ["2027-01-10T00:00", "2027-01-10T23:59", "connect", 2] as const;
+  assert.equal(livre(db, 0, ...janeiro, "2026-12-20T12:00"), 1, "OS 11 ainda no prazo: outra data fica livre");
+  assert.equal(livre(db, 0, ...janeiro, "2026-12-21T08:00"), 0, "OS 11 venceu e não voltou");
+  assert.equal(livre(db, 11, ...janeiro, "2026-12-21T08:00"), 1, "não conta contra si mesma");
+  db.exec("UPDATE os SET status = 'voltou' WHERE id = 11");
+  assert.equal(livre(db, 0, ...janeiro, "2026-12-21T08:00"), 1, "marcou voltou: liberou");
+});
+
+test("conflitosDaOs: aponta o que está em outra OS, e onde", async () => {
+  const db = banco();
+  const tx = { select: async (sql: string, p: any[] = []) => rodar(db, sql, ...p) as any };
+  const hora = "2026-12-01T00:00";
+  assert.deepEqual(await conflitosDaOs(tx, 11, hora), [], "OS 12 voltou, não conflita");
+  assert.deepEqual(await conflitosDaOs(tx, 12, hora), [
+    "Toyama 50kVA: pedido 1, livre 0 — está em OS nº 11 (Bia)",
+    "DJ Rafael Justen já toca em OS nº 11 (Bia)",
+  ], "reabrir a OS 12 poria o gerador e o Rafael em dois lugares");
+  db.exec("INSERT INTO os_veiculos (os_id, veiculo_id, motorista_id) VALUES (12, 1, 1)");
+  assert.deepEqual((await conflitosDaOs(tx, 12, hora)).slice(1, 3), ["Hilux já está em OS nº 11 (Bia)", "João já está em OS nº 10 (Ana)"]);
 });

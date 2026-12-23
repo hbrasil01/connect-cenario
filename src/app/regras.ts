@@ -1,6 +1,7 @@
 // Regra de ouro: nada pode estar em dois lugares ao mesmo tempo.
 // Equipamento não sai além do estoque; DJ, pessoa e veículo não vão a dois eventos que se cruzam.
-// Sem imports: o teste (tests/regras.test.ts) carrega este arquivo direto no Node.
+// Sem imports de valor: o teste (tests/regras.test.ts) carrega este arquivo direto no Node.
+import type { Conexao } from "./banco";
 
 // Período de uma OS, em texto AAAA-MM-DDTHH:MM (compara em ordem alfabética = cronológica):
 // do dia da montagem (hora de saída do galpão, ou 00:00) até 23:59 do dia da desmontagem.
@@ -13,15 +14,28 @@ const fim = (o: string) => `(COALESCE(${o}.data_desmontagem, ${o}.data_evento) |
 // OS que já voltou não ocupa nada. Dois períodos se cruzam quando um começa antes do outro terminar.
 const cruza = (o: string) => `${o}.id <> $1 AND ${o}.status <> 'voltou' AND ${inicio(o)} < $3 AND ${fim(o)} > $2`;
 
-/** Quanto de cada item da marca ($4) está livre no período. */
+// Material: além do período, uma OS vencida que ninguém marcou como "voltou" continua segurando o item
+// (ele ainda não está no galpão), até alguém marcar. `agora` = parâmetro com a hora atual.
+const seguraItem = (o: string, agora: string) =>
+  `${o}.id <> $1 AND ${o}.status <> 'voltou' AND ${inicio(o)} < $3 AND (${fim(o)} > $2 OR ${fim(o)} < ${agora})`;
+
+/** Hora local em AAAA-MM-DDTHH:MM, o mesmo formato dos períodos. */
+export const agora = () => new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "T");
+
+/** Quanto de cada item da marca ($4) está livre no período. $5 = agora. */
 export const ITEM_LIVRE_SQL = `
 SELECT e.id,
        e.qtd_total - COALESCE((
          SELECT SUM(oi.qtd) FROM os_itens oi JOIN os o ON o.id = oi.os_id
-         WHERE oi.equipamento_id = e.id AND ${cruza("o")}
+         WHERE oi.equipamento_id = e.id AND ${seguraItem("o", "$5")}
        ), 0) AS disponivel
 FROM equipamentos e
 WHERE e.marca = $4`;
+
+/** Em quais OS está cada item no período. $4 = agora. */
+export const ONDE_ITENS_SQL = `
+SELECT oi.equipamento_id AS id, o.id AS os_id, o.cliente FROM os_itens oi JOIN os o ON o.id = oi.os_id
+WHERE ${seguraItem("o", "$4")} ORDER BY o.id`;
 
 /** Pessoas já escaladas (equipe ou motorista) em outra OS, de qualquer empresa, no período. */
 export const PESSOAS_OCUPADAS_SQL = `
@@ -55,4 +69,47 @@ export function periodoOs(o: {
     inicio: `${o.data_montagem || o.data_evento}T${o.hora_saida || "00:00"}`,
     fim: `${o.data_desmontagem || o.data_evento}T23:59`,
   };
+}
+
+/** Conflitos de uma OS já gravada com as outras. Usado ao mudar o status pela lista; chamar dentro da transação. */
+export async function conflitosDaOs(tx: Pick<Conexao, "select">, id: number, hora = agora()): Promise<string[]> {
+  const [o] = await tx.select<any[]>("SELECT * FROM os WHERE id = $1", [id]);
+  if (!o) return [];
+  const { inicio, fim } = periodoOs({
+    data_evento: o.data_evento, data_montagem: o.data_montagem ?? "", data_desmontagem: o.data_desmontagem ?? "", hora_saida: o.hora_saida ?? "",
+  });
+  const p = [id, inicio, fim];
+  type Ocupado = { id: number; os_id: number; cliente: string };
+  const em = (l: { os_id: number; cliente: string }) => `OS nº ${l.os_id} (${l.cliente})`;
+  const conflitos: string[] = [];
+
+  const livres = new Map((await tx.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [...p, o.marca, hora])).map((l) => [l.id, l.disponivel]));
+  const onde = await tx.select<Ocupado[]>(ONDE_ITENS_SQL, [...p, hora]);
+  const itens = await tx.select<{ id: number; nome: string; modelo: string | null; qtd: number }[]>(
+    "SELECT e.id, e.nome, e.modelo, oi.qtd FROM os_itens oi JOIN equipamentos e ON e.id = oi.equipamento_id WHERE oi.os_id = $1", [id]);
+  for (const i of itens) {
+    const livre = livres.get(i.id) ?? 0;
+    if (i.qtd <= livre) continue;
+    const lugares = onde.filter((l) => l.id === i.id).map(em).join(", ");
+    conflitos.push(`${[i.nome, i.modelo].filter(Boolean).join(" ")}: pedido ${i.qtd}, livre ${livre}${lugares ? ` — está em ${lugares}` : ""}`);
+  }
+
+  const veiculos = await tx.select<{ id: number; nome: string; motorista_id: number | null }[]>(
+    "SELECT v.id, v.modelo AS nome, ov.motorista_id FROM os_veiculos ov JOIN veiculos v ON v.id = ov.veiculo_id WHERE ov.os_id = $1", [id]);
+  const veiculosOcupados = await tx.select<Ocupado[]>(VEICULOS_OCUPADOS_SQL, p);
+  const pessoas = await tx.select<{ id: number; nome: string }[]>(
+    `SELECT id, nome FROM pessoas WHERE id IN (SELECT pessoa_id FROM os_equipe WHERE os_id = $1
+     UNION SELECT motorista_id FROM os_veiculos WHERE os_id = $1)`, [id]);
+  const pessoasOcupadas = await tx.select<Ocupado[]>(PESSOAS_OCUPADAS_SQL, p);
+  for (const [quem, ocupados] of [[veiculos, veiculosOcupados], [pessoas, pessoasOcupadas]] as const) {
+    for (const x of quem) {
+      const l = ocupados.find((l) => l.id === x.id);
+      if (l) conflitos.push(`${x.nome} já está em ${em(l)}`);
+    }
+  }
+  if (o.dj_rafael) {
+    const [l] = await tx.select<{ os_id: number; cliente: string }[]>(RAFAEL_OCUPADO_SQL, p);
+    if (l) conflitos.push(`DJ Rafael Justen já toca em ${em(l)}`);
+  }
+  return conflitos;
 }
