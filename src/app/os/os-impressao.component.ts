@@ -83,7 +83,14 @@ export class OsImpressaoComponent {
     );
   }
 
-  imprimir() {
-    window.print();
+  // No Mac o Tauri troca window.print() por um comando próprio, que devolve uma Promise e
+  // depende da permissão core:webview:allow-print (src-tauri/capabilities/default.json).
+  async imprimir() {
+    this.erro.set("");
+    try {
+      await (window.print() as unknown as Promise<void> | undefined);
+    } catch (e) {
+      this.erro.set(`Não foi possível abrir a impressão: ${e instanceof Error ? e.message : e}`);
+    }
   }
 }
