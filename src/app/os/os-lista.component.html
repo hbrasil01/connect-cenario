@@ -28,7 +28,7 @@
     <label>
       Período
       <select [ngModel]="periodo()" (ngModelChange)="periodo.set($event)">
-        <option value="proximas">Próximas</option>
+        <option value="proximas">Próximas e não devolvidas</option>
         <option value="passadas">Passadas</option>
         <option value="todas">Todas</option>
       </select>
@@ -65,7 +65,17 @@
           <td>{{ dataBR(o.data_evento) }}</td>
           <td>{{ o.cliente }}</td>
           <td>{{ o.local ?? "—" }}</td>
-          <td><span class="status" [attr.data-status]="o.status">{{ STATUS_OS[o.status] }}</span></td>
+          <td>
+            <select #campo class="status" [attr.data-status]="o.status" [value]="o.status" (change)="mudarStatus(o, campo)"
+              [attr.aria-label]="'Status da OS nº ' + o.id">
+              <option value="aberta">Aberta</option>
+              <option value="saiu">Saiu</option>
+              <option value="voltou">Voltou</option>
+            </select>
+            @if (pendente(o)) {
+              <br /><small class="erro">Ainda não voltou</small>
+            }
+          </td>
           @if (marca === "connect") {
             <td>{{ o.dj_rafael ? "Rafael Justen" : "—" }}</td>
           }

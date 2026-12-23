@@ -284,6 +284,7 @@ tr.falta td:first-child { border-left: 3px solid var(--perigo); }
 .rodape-form { max-width: 900px; margin-bottom: 2rem; }
 
 .status { font-family: var(--titulo-sans); font-size: 0.8rem; font-weight: 500; padding: 0.2rem 0.6rem; border-radius: 999px; }
+select.status { width: auto; min-height: 0; border: 1px solid transparent; cursor: pointer; }
 .status[data-status="aberta"] { background: var(--areia); color: var(--dourado); }
 .status[data-status="saiu"] { background: var(--noite); color: var(--marfim); }
 .status[data-status="voltou"] { background: hsl(140 30% 90%); color: hsl(140 45% 22%); }

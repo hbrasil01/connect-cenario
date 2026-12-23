@@ -3,10 +3,10 @@ import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import type { Conexao } from "../banco";
 import { db, Marca, paraCentavos, reais } from "../db";
-import { confirmar } from "../dialogo";
+import { avisar, confirmar } from "../dialogo";
 
 class Conflito extends Error {}
-import { ITEM_LIVRE_SQL, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
+import { agora, ITEM_LIVRE_SQL, ONDE_ITENS_SQL, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
 
 interface Ocupado { id: number; os_id: number; cliente: string }
 // id → "OS nº 12 (Ana)": onde a pessoa/veículo já está no período.
@@ -76,6 +76,8 @@ export class OsFormComponent {
   aviso = signal("");
   tambemLayout = false; // "Salvar também como layout deste local", ao salvar a OS
   disponivel = signal(new Map<number, number>());
+  ondeItens = signal(new Map<number, string>()); // em quais OS o item está no período
+  private consulta = 0; // número da última conferência pedida
   pessoasOcupadas = signal(new Map<number, string>());
   veiculosOcupados = signal(new Map<number, string>());
   rafaelOcupado = signal(""); // "" = livre
@@ -101,9 +103,21 @@ export class OsFormComponent {
     return [e.categoria, "–", e.nome, e.modelo, e.cor, e.tamanho].filter(Boolean).join(" ");
   }
 
-  // Livre no período, já descontando o que esta OS pede (para mostrar o saldo ao adicionar).
+  // Livre no período, descontando as OUTRAS OS.
   livre(equipamentoId: number) {
     return this.disponivel().get(equipamentoId) ?? 0;
+  }
+
+  // O que ainda dá para adicionar: livre menos o que já está nesta OS.
+  restante(equipamentoId: number) {
+    const aqui = this.itens().find((i) => i.equipamento_id === equipamentoId);
+    return Math.max(0, this.livre(equipamentoId) - Number(aqui?.qtd ?? 0));
+  }
+
+  situacao(equipamentoId: number) {
+    if (!this.os()?.data_evento) return " — escolha a data do evento";
+    const onde = this.ondeItens().get(equipamentoId);
+    return ` — livre ${this.restante(equipamentoId)}${onde ? ` · em ${onde}` : ""}`;
   }
 
   async carregar() {
@@ -177,8 +191,10 @@ export class OsFormComponent {
   // `conn` = transação quando chamado de salvar(); em sequência porque uma transação remota não aceita consultas em paralelo.
   async atualizarDisponibilidade(conn?: Conexao) {
     const o = this.os();
+    const consulta = ++this.consulta;
     if (!o?.data_evento) {
       this.disponivel.set(new Map());
+      this.ondeItens.set(new Map());
       this.pessoasOcupadas.set(new Map());
       this.veiculosOcupados.set(new Map());
       this.rafaelOcupado.set("");
@@ -186,21 +202,31 @@ export class OsFormComponent {
     }
     const { inicio, fim } = periodoOs(o);
     const p = [o.id, inicio, fim];
+    const hora = agora();
     const c = conn ?? (await db);
-    const itens = await c.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [...p, this.marca]);
+    const itens = await c.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [...p, this.marca, hora]);
+    const onde = await c.select<Ocupado[]>(ONDE_ITENS_SQL, [...p, hora]);
     const pessoas = await c.select<Ocupado[]>(PESSOAS_OCUPADAS_SQL, p);
     const veiculos = await c.select<Ocupado[]>(VEICULOS_OCUPADOS_SQL, p);
     const rafael = await c.select<{ os_id: number; cliente: string }[]>(RAFAEL_OCUPADO_SQL, p);
+    if (consulta !== this.consulta) return; // a data mudou enquanto consultava: vale só a resposta mais nova
     this.disponivel.set(new Map(itens.map((l) => [l.id, l.disponivel])));
+    const lugares = new Map<number, string>();
+    for (const l of onde) lugares.set(l.id, [lugares.get(l.id), `OS nº ${l.os_id} (${l.cliente})`].filter(Boolean).join(", "));
+    this.ondeItens.set(lugares);
     this.pessoasOcupadas.set(ondeEsta(pessoas));
     this.veiculosOcupados.set(ondeEsta(veiculos));
     this.rafaelOcupado.set(rafael.map((r) => `OS nº ${r.os_id} (${r.cliente})`).join(", "));
   }
 
-  adicionarItem() {
+  async adicionarItem() {
     const { equipamento_id, qtd } = this.novoItem;
     const q = Number(qtd);
     if (!equipamento_id || !Number.isInteger(q) || q <= 0) return;
+    if (q > this.restante(equipamento_id)) {
+      await avisar(`${this.descricao(this.equipPorId().get(equipamento_id))}${this.situacao(equipamento_id)}. Não dá para adicionar ${q}.`);
+      return;
+    }
     const existente = this.itens().find((i) => i.equipamento_id === equipamento_id);
     if (existente) {
       existente.qtd += q;
@@ -405,7 +431,7 @@ export class OsFormComponent {
     return [
       ...this.itens()
         .filter((i) => Number(i.qtd) > this.livre(i.equipamento_id))
-        .map((i) => `${this.descricao(this.equipPorId().get(i.equipamento_id))}: pedido ${i.qtd}, livre ${this.livre(i.equipamento_id)}`),
+        .map((i) => `${this.descricao(this.equipPorId().get(i.equipamento_id))}: pedido ${i.qtd}, livre ${this.livre(i.equipamento_id)}${this.ondeItens().has(i.equipamento_id) ? ` — está em ${this.ondeItens().get(i.equipamento_id)}` : ""}`),
       ...(this.marca === "connect" && o.dj_rafael && this.rafaelOcupado()
         ? [`DJ Rafael Justen já toca em ${this.rafaelOcupado()}`]
         : []),
