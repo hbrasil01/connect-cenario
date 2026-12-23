@@ -1,6 +1,7 @@
 import { Component, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { db, usuario } from "../db";
+import { LogoCenarioComponent } from "../logo-cenario.component";
 import { LogoConnectComponent } from "../logo-connect.component";
 import { conferirSenha, gerarHash, problemaSenha } from "../senha";
 
@@ -8,7 +9,7 @@ const ULTIMO_LOGIN = "ultimoLogin"; // só o nome de login, para já vir preench
 
 @Component({
   selector: "app-login",
-  imports: [FormsModule, LogoConnectComponent],
+  imports: [FormsModule, LogoCenarioComponent, LogoConnectComponent],
   templateUrl: "./login.component.html",
 })
 export class LoginComponent {

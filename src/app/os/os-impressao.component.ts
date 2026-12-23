@@ -1,6 +1,8 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { dataBR, db, Marca, STATUS_OS } from "../db";
+import { LogoCenarioComponent } from "../logo-cenario.component";
 import { LogoConnectComponent } from "../logo-connect.component";
 
 interface Cabecalho {
@@ -22,7 +24,7 @@ interface Linha { categoria: string; nome: string; modelo: string | null; cor: s
 // Folha A4 que vai para a equipe: sem valores de pagamento (a folha passa de mão em mão).
 @Component({
   selector: "app-os-impressao",
-  imports: [RouterLink, LogoConnectComponent],
+  imports: [RouterLink, LogoCenarioComponent, LogoConnectComponent],
   templateUrl: "./os-impressao.component.html",
 })
 export class OsImpressaoComponent {
@@ -84,12 +86,12 @@ export class OsImpressaoComponent {
     this.os.set(o); // por último: a folha e o botão Imprimir só aparecem com tudo carregado
   }
 
-  // No Mac o Tauri troca window.print() por um comando próprio, que devolve uma Promise e
-  // depende da permissão core:webview:allow-print (src-tauri/capabilities/default.json).
+  // No Mac usa o comando imprimir_mac (src-tauri/src/lib.rs), que define as margens do papel.
   async imprimir() {
     this.erro.set("");
     try {
-      await (window.print() as unknown as Promise<void> | undefined);
+      if (isTauri() && navigator.userAgent.includes("Mac")) await invoke("imprimir_mac");
+      else window.print();
     } catch (e) {
       this.erro.set(`Não foi possível abrir a impressão: ${e instanceof Error ? e.message : e}`);
     }

@@ -48,16 +48,9 @@ app-root { display: flex; min-height: 100vh; }
   padding: 1.5rem 1.25rem 1.25rem;
   border-bottom: 1px solid var(--noite-2);
 }
-app-logo-connect svg { display: block; width: 100%; height: auto; }
+app-logo-connect svg, app-logo-cenario svg { display: block; width: 100%; height: auto; }
 .marca-connect { display: block; color: #e4edff; margin-bottom: 0.6rem; }
-.marca-cenario {
-  display: block;
-  font-family: var(--serifa);
-  font-weight: 500;
-  font-size: 1.6rem;
-  color: var(--champagne);
-  line-height: 1.1;
-}
+.marca-cenario { display: block; color: #ebddd7; width: 70%; }
 .grupo {
   margin: 1rem 0 0.25rem;
   padding: 0 1.25rem;
@@ -70,14 +63,6 @@ app-logo-connect svg { display: block; width: 100%; height: auto; }
 }
 .grupo-connect { color: var(--prata); }
 .grupo-cenario { color: var(--champagne); font-family: var(--serifa); font-size: 1rem; letter-spacing: 0.05em; text-transform: none; }
-.marca-sub {
-  display: block;
-  font-family: var(--titulo-sans);
-  font-size: 0.62rem;
-  letter-spacing: 0.18em;
-  color: var(--prata);
-  margin-top: 0.15rem;
-}
 .menu a {
   font-family: var(--titulo-sans);
   font-size: 0.95rem;
@@ -344,7 +329,7 @@ app-login { flex: 1; display: flex; }
 .login-logos { display: flex; align-items: center; justify-content: center; gap: 1.75rem; margin-bottom: 2.5rem; }
 .login-logo { display: flex; flex-direction: column; align-items: center; }
 .login-logos .logo-connect { color: #e4edff; width: 200px; }
-.login-logos .logo-cenario { color: var(--champagne); font-size: 2.6rem; }
+.login-logos .logo-cenario { color: #ebddd7; width: 160px; }
 .login-logos .logo-sub { color: var(--prata); font-size: 0.62rem; }
 .login-barra { width: 1px; align-self: stretch; background: var(--champagne); opacity: 0.7; }
 .tela-login h1 { color: var(--marfim); font-size: 1.8rem; margin-bottom: 0.5rem; }
@@ -381,7 +366,7 @@ app-login { flex: 1; display: flex; }
 .folha-topo { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #000; padding-bottom: 3mm; margin-bottom: 3mm; }
 .folha-logo { display: flex; flex-direction: column; }
 .logo-connect { display: block; width: 62mm; }
-.logo-cenario { font-family: var(--serifa); font-size: 28pt; line-height: 1; }
+.logo-cenario { display: block; width: 50mm; }
 .logo-sub { font-family: var(--titulo-sans); font-size: 7.5pt; letter-spacing: 0.2em; text-transform: uppercase; margin-top: 1.5mm; color: #333; }
 .folha-numero { text-align: right; }
 .folha-os-n { font-family: var(--serifa); font-size: 22pt; line-height: 1; }
