@@ -2,7 +2,9 @@
 # O banco de produção vem dos secrets do repositório (Settings > Secrets and variables > Actions):
 #   TURSOURLPRODUCAO   = libsql://...turso.io
 #   TURSOTOKENPRODUCAO = token do banco de produção
-# ATENÇÃO: o .dmg leva o token dentro. Mantenha o repositório PRIVADO.
+# ATENÇÃO: o .dmg leva o token dentro. Por isso só sai daqui criptografado com .github/instalador-cert.pem
+# (certificado público); abre apenas com a chave privada, que nunca vai para o repositório:
+#   openssl smime -decrypt -binary -inform DER -in Connect-Cenario.dmg.enc -inkey privada.pem -out Connect-Cenario.dmg
 name: Build macOS
 
 on:
@@ -41,8 +43,16 @@ jobs:
       # Universal: roda em Mac Intel e Apple Silicon (M1/M2/M3).
       - run: npm run tauri build -- --target universal-apple-darwin
 
+      - name: Criptografar o instalador
+        run: |
+          set -euo pipefail
+          openssl smime -encrypt -aes256 -binary -outform DER \
+            -in src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg \
+            -out Connect-Cenario.dmg.enc .github/instalador-cert.pem
+
       - uses: actions/upload-artifact@v4
         with:
           name: Connect-Cenario-mac
-          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-          retention-days: 7
+          path: Connect-Cenario.dmg.enc
+          if-no-files-found: error
+          retention-days: 1
