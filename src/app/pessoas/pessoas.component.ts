@@ -1,6 +1,7 @@
 import { Component, computed, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { db, emUso, normalizar, paraCentavos, reais } from "../db";
+import { avisar, confirmar } from "../dialogo";
 
 interface Pessoa {
   id: number;
@@ -98,17 +99,17 @@ export class PessoasComponent {
   }
 
   async excluir(p: Pessoa) {
-    if (!confirm(`Excluir ${p.nome}?`)) return;
+    if (!(await confirmar(`Excluir ${p.nome}?`))) return;
     try {
       const conn = await db;
       if ((await emUso(conn, "os_equipe", "pessoa_id", p.id)) || (await emUso(conn, "os_veiculos", "motorista_id", p.id))) {
-        alert("Esta pessoa está em uma OS e não pode ser excluída.");
+        await avisar("Esta pessoa está em uma OS e não pode ser excluída.");
         return;
       }
       await conn.execute("DELETE FROM pessoas WHERE id = $1", [p.id]);
       await this.carregar();
     } catch (e) {
-      alert(`Erro ao excluir: ${e}`);
+      await avisar(`Erro ao excluir: ${e}`);
     }
   }
 }

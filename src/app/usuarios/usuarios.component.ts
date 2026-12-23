@@ -1,6 +1,7 @@
 import { Component, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { db, usuario } from "../db";
+import { avisar, confirmar } from "../dialogo";
 import { gerarHash, problemaSenha } from "../senha";
 
 interface Usuario { id: number; nome: string; login: string; criado_em: string }
@@ -71,10 +72,14 @@ export class UsuariosComponent {
   }
 
   async excluir(u: Usuario) {
-    if (u.id === this.eu()?.id) return alert("Você não pode excluir o usuário com que está logado.");
-    if (!confirm(`Excluir o usuário ${u.nome}? O histórico do que ele fez continua guardado.`)) return;
-    const conn = await db;
-    await conn.execute("DELETE FROM usuarios WHERE id = $1", [u.id]);
-    await this.carregar();
+    if (u.id === this.eu()?.id) return avisar("Você não pode excluir o usuário com que está logado.");
+    if (!(await confirmar(`Excluir o usuário ${u.nome}? O histórico do que ele fez continua guardado.`))) return;
+    try {
+      const conn = await db;
+      await conn.execute("DELETE FROM usuarios WHERE id = $1", [u.id]);
+      await this.carregar();
+    } catch (e) {
+      await avisar(`Erro ao excluir: ${e}`);
+    }
   }
 }

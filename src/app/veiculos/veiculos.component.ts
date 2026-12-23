@@ -1,6 +1,7 @@
 import { Component, computed, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { db, emUso, normalizar } from "../db";
+import { avisar, confirmar } from "../dialogo";
 
 interface Veiculo {
   id: number; // 0 = ainda não salvo
@@ -65,17 +66,17 @@ export class VeiculosComponent {
   }
 
   async excluir(v: Veiculo) {
-    if (!confirm(`Excluir ${v.modelo} ${v.placa ?? ""}?`)) return;
+    if (!(await confirmar(`Excluir ${v.modelo} ${v.placa ?? ""}?`))) return;
     try {
       const conn = await db;
       if (await emUso(conn, "os_veiculos", "veiculo_id", v.id)) {
-        alert("Este veículo está em uma OS e não pode ser excluído.");
+        await avisar("Este veículo está em uma OS e não pode ser excluído.");
         return;
       }
       await conn.execute("DELETE FROM veiculos WHERE id = $1", [v.id]);
       await this.carregar();
     } catch (e) {
-      alert(`Erro ao excluir: ${e}`);
+      await avisar(`Erro ao excluir: ${e}`);
     }
   }
 }

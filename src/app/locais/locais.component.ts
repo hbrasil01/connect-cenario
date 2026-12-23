@@ -2,6 +2,7 @@ import { Component, computed, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { db, emUso, normalizar } from "../db";
+import { avisar, confirmar } from "../dialogo";
 
 interface Local {
   id: number; // 0 = ainda não salvo
@@ -106,17 +107,17 @@ export class LocaisComponent {
   }
 
   async excluir(l: Local) {
-    if (!confirm(`Excluir ${l.nome} (${l.cidade})?`)) return;
+    if (!(await confirmar(`Excluir ${l.nome} (${l.cidade})?`))) return;
     try {
       const conn = await db;
       if (await emUso(conn, "modelos", "local_id", l.id)) {
-        alert("Este local tem layout de OS salvo e não pode ser excluído.");
+        await avisar("Este local tem layout de OS salvo e não pode ser excluído.");
         return;
       }
       await conn.execute("DELETE FROM locais WHERE id = $1", [l.id]);
       await this.carregar();
     } catch (e) {
-      alert(`Erro ao excluir: ${e}`);
+      await avisar(`Erro ao excluir: ${e}`);
     }
   }
 }
