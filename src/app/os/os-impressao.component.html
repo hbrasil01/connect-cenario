@@ -11,13 +11,12 @@
     <header class="folha-topo">
       @if (marca === "connect") {
         <div class="folha-logo">
-          <span class="logo-connect">connect</span>
+          <app-logo-connect class="logo-connect" />
           <span class="logo-sub">DJs e Sonorização</span>
         </div>
       } @else {
         <div class="folha-logo">
-          <span class="logo-cenario">Cenário</span>
-          <span class="logo-sub">Iluminação &amp; Aéreos</span>
+          <app-logo-cenario class="logo-cenario" />
         </div>
       }
       <div class="folha-numero">
