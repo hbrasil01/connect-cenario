@@ -69,11 +69,16 @@ export class VeiculosComponent {
     if (!(await confirmar(`Excluir ${v.modelo} ${v.placa ?? ""}?`))) return;
     try {
       const conn = await db;
-      if (await emUso(conn, "os_veiculos", "veiculo_id", v.id)) {
-        await avisar("Este veículo está em uma OS e não pode ser excluído.");
+      // Conferência e exclusão na mesma transação: ninguém usa o cadastro entre uma e outra.
+      const emUsoPor = await conn.transacao(async (tx) => {
+        if (await emUso(tx, "os_veiculos", "veiculo_id", v.id)) return "Este veículo está em uma OS e não pode ser excluído.";
+        await tx.execute("DELETE FROM veiculos WHERE id = $1", [v.id]);
+        return "";
+      });
+      if (emUsoPor) {
+        await avisar(emUsoPor);
         return;
       }
-      await conn.execute("DELETE FROM veiculos WHERE id = $1", [v.id]);
       await this.carregar();
     } catch (e) {
       await avisar(`Erro ao excluir: ${e}`);

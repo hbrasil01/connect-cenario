@@ -93,7 +93,7 @@ export class OsFormComponent {
   veiculoPorId = computed(() => new Map(this.veiculos().map((v) => [v.id, v])));
 
   constructor() {
-    this.carregar();
+    this.carregar().catch((e) => this.erro.set(`Erro ao carregar a OS: ${e}`));
   }
 
   descricao(e: Equip | undefined) {
@@ -146,14 +146,6 @@ export class OsFormComponent {
       this.erro.set(`OS nº ${id} não encontrada.`);
       return;
     }
-    this.os.set({
-      id: o.id, cliente: o.cliente, contato: txt(o.contato), local: txt(o.local), data_evento: o.data_evento,
-      data_montagem: txt(o.data_montagem), data_desmontagem: txt(o.data_desmontagem),
-      hora_saida: txt(o.hora_saida), hora_evento: txt(o.hora_evento),
-      status: o.status, obs: txt(o.obs),
-      dj_rafael: !!o.dj_rafael, cache: o.cache_rafael_centavos == null ? null : o.cache_rafael_centavos / 100,
-      cache_rafael_recebido: !!o.cache_rafael_recebido,
-    });
     const [itens, vs, eq] = await Promise.all([
       conn.select<Item[]>("SELECT equipamento_id, qtd, qtd_retornada, avaria FROM os_itens WHERE os_id = $1", [id]),
       conn.select<ItemVeiculo[]>("SELECT veiculo_id, motorista_id FROM os_veiculos WHERE os_id = $1", [id]),
@@ -169,6 +161,15 @@ export class OsFormComponent {
         pago: !!m.pago,
       })),
     );
+    // Por último: o formulário só aparece com tudo carregado. Salvar com as listas vazias apagaria os itens da OS.
+    this.os.set({
+      id: o.id, cliente: o.cliente, contato: txt(o.contato), local: txt(o.local), data_evento: o.data_evento,
+      data_montagem: txt(o.data_montagem), data_desmontagem: txt(o.data_desmontagem),
+      hora_saida: txt(o.hora_saida), hora_evento: txt(o.hora_evento),
+      status: o.status, obs: txt(o.obs),
+      dj_rafael: !!o.dj_rafael, cache: o.cache_rafael_centavos == null ? null : o.cache_rafael_centavos / 100,
+      cache_rafael_recebido: !!o.cache_rafael_recebido,
+    });
     await this.atualizarDisponibilidade();
   }
 
@@ -431,12 +432,13 @@ export class OsFormComponent {
     ];
     let id = o.id;
     if (id) {
-      await conn.execute(
+      const r = await conn.execute(
         `UPDATE os SET cliente=$1, contato=$2, local=$3, data_evento=$4, data_montagem=$5, data_desmontagem=$6,
          hora_saida=$7, hora_evento=$8, status=$9, obs=$10, dj_rafael=$11,
          cache_rafael_centavos=$12, cache_rafael_recebido=$13 WHERE id=$14`,
         [...cab, id],
       );
+      if (!r.rowsAffected) throw new Conflito("Esta OS foi excluída em outro computador. Nada foi salvo.");
     } else {
       const r = await conn.execute(
         `INSERT INTO os (cliente, contato, local, data_evento, data_montagem, data_desmontagem, hora_saida, hora_evento,

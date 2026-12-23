@@ -92,17 +92,23 @@ function comHistorico(c: Conexao, quem: () => string | null): Conexao {
 /** Mesmo banco, gravando no histórico cada criação/alteração/exclusão feita pelo usuário de `quem()`. */
 export function auditar(b: Banco, quem: () => string | null): Banco {
   const c = comHistorico(b, quem);
-  return { ...c, transacao: (fn) => b.transacao((tx) => fn(comHistorico(tx, quem))) };
+  return {
+    select: c.select,
+    // Alteração e histórico na mesma transação: ou grava os dois, ou nenhum.
+    execute: (sql, params) =>
+      COMANDO.test(sql) ? b.transacao((tx) => comHistorico(tx, quem).execute(sql, params)) : c.execute(sql, params),
+    transacao: (fn) => b.transacao((tx) => fn(comHistorico(tx, quem))),
+  };
 }
 
 /**
  * Falha de conexão (sem internet, servidor fora), e não erro de dado ou de configuração.
- * fetch sem rede: TypeError "Failed to fetch" (WebView2) / "fetch failed" (Node).
+ * fetch sem rede: TypeError "Failed to fetch" (WebView2) / "fetch failed" (Node) / "Load failed" e afins (WebKit, no Mac).
  * Servidor indisponível: HTTP 502/503/504. Token ou URL errados (401/404) NÃO contam: isso é configuração.
  */
 export function ehErroDeRede(e: unknown): boolean {
   const msg = String((e as Error)?.message ?? e);
-  return (e instanceof TypeError && /fetch|network/i.test(msg)) || /HTTP status 50[234]\b/.test(msg);
+  return (e instanceof TypeError && /fetch|network|load failed|offline|could not (be found|connect)|timed out/i.test(msg)) || /HTTP status 50[234]\b/.test(msg);
 }
 
 /** Mesmo banco, avisando `conexao(false)` quando uma consulta falha por rede e `conexao(true)` quando uma funciona. */

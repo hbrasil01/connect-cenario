@@ -110,11 +110,16 @@ export class LocaisComponent {
     if (!(await confirmar(`Excluir ${l.nome} (${l.cidade})?`))) return;
     try {
       const conn = await db;
-      if (await emUso(conn, "modelos", "local_id", l.id)) {
-        await avisar("Este local tem layout de OS salvo e não pode ser excluído.");
+      // Conferência e exclusão na mesma transação: ninguém usa o cadastro entre uma e outra.
+      const emUsoPor = await conn.transacao(async (tx) => {
+        if (await emUso(tx, "modelos", "local_id", l.id)) return "Este local tem layout de OS salvo e não pode ser excluído.";
+        await tx.execute("DELETE FROM locais WHERE id = $1", [l.id]);
+        return "";
+      });
+      if (emUsoPor) {
+        await avisar(emUsoPor);
         return;
       }
-      await conn.execute("DELETE FROM locais WHERE id = $1", [l.id]);
       await this.carregar();
     } catch (e) {
       await avisar(`Erro ao excluir: ${e}`);

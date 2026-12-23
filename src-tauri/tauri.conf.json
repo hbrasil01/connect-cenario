@@ -27,6 +27,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "13.0"
+    },
     "windows": {
       "nsis": { "languages": ["PortugueseBR"] },
       "wix": { "language": "pt-BR" }

@@ -43,7 +43,7 @@
           <td><span class="status" [attr.data-status]="s.status">{{ STATUS_OS[s.status] }}</span></td>
           <td class="num">{{ reais(s.cache_rafael_centavos) }}</td>
           <td>
-            <input type="checkbox" [checked]="!!s.cache_rafael_recebido" (change)="marcarRecebido(s, $any($event.target).checked)"
+            <input type="checkbox" [checked]="!!s.cache_rafael_recebido" (change)="marcarRecebido(s, $any($event.target))"
               [attr.aria-label]="'Cachê recebido de ' + s.cliente" />
           </td>
           <td class="acoes"><a class="botao secundario" [routerLink]="['/connect/os', s.id]">Abrir OS</a></td>

@@ -102,11 +102,16 @@ export class PessoasComponent {
     if (!(await confirmar(`Excluir ${p.nome}?`))) return;
     try {
       const conn = await db;
-      if ((await emUso(conn, "os_equipe", "pessoa_id", p.id)) || (await emUso(conn, "os_veiculos", "motorista_id", p.id))) {
-        await avisar("Esta pessoa está em uma OS e não pode ser excluída.");
+      // Conferência e exclusão na mesma transação: ninguém usa o cadastro entre uma e outra.
+      const emUsoPor = await conn.transacao(async (tx) => {
+        if ((await emUso(tx, "os_equipe", "pessoa_id", p.id)) || (await emUso(tx, "os_veiculos", "motorista_id", p.id))) return "Esta pessoa está em uma OS e não pode ser excluída.";
+        await tx.execute("DELETE FROM pessoas WHERE id = $1", [p.id]);
+        return "";
+      });
+      if (emUsoPor) {
+        await avisar(emUsoPor);
         return;
       }
-      await conn.execute("DELETE FROM pessoas WHERE id = $1", [p.id]);
       await this.carregar();
     } catch (e) {
       await avisar(`Erro ao excluir: ${e}`);
