@@ -46,7 +46,7 @@ export class OsImpressaoComponent {
   totalItens = computed(() => this.itens().reduce((s, i) => s + i.qtd, 0));
 
   constructor() {
-    this.carregar();
+    this.carregar().catch((e) => this.erro.set(`Erro ao carregar a OS: ${e}`));
   }
 
   async carregar() {
@@ -57,7 +57,6 @@ export class OsImpressaoComponent {
       this.erro.set(`OS nº ${id} não encontrada.`);
       return;
     }
-    this.os.set(o);
     this.itens.set(
       await conn.select<Linha[]>(
         `SELECT e.categoria, e.nome, e.modelo, e.cor, e.tamanho, oi.qtd
@@ -81,6 +80,7 @@ export class OsImpressaoComponent {
         [id],
       ),
     );
+    this.os.set(o); // por último: a folha e o botão Imprimir só aparecem com tudo carregado
   }
 
   // No Mac o Tauri troca window.print() por um comando próprio, que devolve uma Promise e

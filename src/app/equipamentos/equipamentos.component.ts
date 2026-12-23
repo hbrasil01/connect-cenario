@@ -148,15 +148,17 @@ export class EquipamentosComponent {
     if (!(await confirmar(`Excluir ${i.nome} ${i.modelo ?? ""}?`))) return;
     try {
       const conn = await db;
-      if (await emUso(conn, "os_itens", "equipamento_id", i.id)) {
-        await avisar("Este item está em uma OS e não pode ser excluído. Ajuste a quantidade em vez disso.");
+      // Conferência e exclusão na mesma transação: ninguém usa o cadastro entre uma e outra.
+      const emUsoPor = await conn.transacao(async (tx) => {
+        if (await emUso(tx, "os_itens", "equipamento_id", i.id)) return "Este item está em uma OS e não pode ser excluído. Ajuste a quantidade em vez disso.";
+        if (await emUso(tx, "modelo_itens", "equipamento_id", i.id)) return "Este item está no layout de algum local. Atualize o layout sem ele antes de excluir.";
+        await tx.execute("DELETE FROM equipamentos WHERE id = $1", [i.id]);
+        return "";
+      });
+      if (emUsoPor) {
+        await avisar(emUsoPor);
         return;
       }
-      if (await emUso(conn, "modelo_itens", "equipamento_id", i.id)) {
-        await avisar("Este item está no layout de algum local. Atualize o layout sem ele antes de excluir.");
-        return;
-      }
-      await conn.execute("DELETE FROM equipamentos WHERE id = $1", [i.id]);
       await this.carregar();
     } catch (err) {
       await avisar(`Erro ao excluir: ${err}`);

@@ -56,9 +56,18 @@ test("transação: desfaz tudo quando dá erro no meio (OS não fica pela metade
   assert.equal((await b.select<any[]>("SELECT * FROM t")).length, 0);
 });
 
+test("auditar: se o histórico falha, a alteração também não fica gravada", async () => {
+  const b = adaptar(createClient({ url: ":memory:" }));
+  await b.execute("CREATE TABLE pessoas (id INTEGER PRIMARY KEY, nome TEXT)"); // sem a tabela historico: o registro falha
+  await assert.rejects(auditar(b, () => "Ana").execute("INSERT INTO pessoas (nome) VALUES ($1)", ["João"]), /historico/);
+  assert.equal((await b.select<any[]>("SELECT * FROM pessoas")).length, 0);
+});
+
 test("erro de rede: sem internet e servidor fora contam; dado e configuração não", () => {
   assert.equal(ehErroDeRede(new TypeError("Failed to fetch")), true, "WebView2 sem internet");
   assert.equal(ehErroDeRede(new TypeError("fetch failed")), true, "Node sem internet");
+  assert.equal(ehErroDeRede(new TypeError("Load failed")), true, "WebKit (Mac) sem internet");
+  assert.equal(ehErroDeRede(new TypeError("The Internet connection appears to be offline.")), true, "WebKit (Mac) offline");
   assert.equal(ehErroDeRede(new Error("SERVER_ERROR: Server returned HTTP status 503")), true, "servidor fora");
   assert.equal(ehErroDeRede(new Error("SERVER_ERROR: Server returned HTTP status 404")), false, "URL errada é configuração");
   assert.equal(ehErroDeRede(new Error("SERVER_ERROR: Server returned HTTP status 401")), false, "token errado é configuração");

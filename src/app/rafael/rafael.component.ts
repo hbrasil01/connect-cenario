@@ -2,6 +2,7 @@ import { Component, computed, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import { dataBR, db, hoje, reais, STATUS_OS } from "../db";
+import { avisar } from "../dialogo";
 
 interface Show {
   id: number;
@@ -56,9 +57,16 @@ export class RafaelComponent {
     );
   }
 
-  async marcarRecebido(s: Show, recebido: boolean) {
-    const conn = await db;
-    await conn.execute("UPDATE os SET cache_rafael_recebido = $1 WHERE id = $2", [recebido ? 1 : 0, s.id]);
+  async marcarRecebido(s: Show, caixa: HTMLInputElement) {
+    const recebido = caixa.checked;
+    try {
+      const conn = await db;
+      await conn.execute("UPDATE os SET cache_rafael_recebido = $1 WHERE id = $2", [recebido ? 1 : 0, s.id]);
+    } catch (e) {
+      caixa.checked = !recebido; // não gravou: a caixa volta ao que está no banco
+      await avisar(`Erro ao salvar: ${e}`);
+      return;
+    }
     await this.carregar();
   }
 }
