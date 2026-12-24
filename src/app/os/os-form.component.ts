@@ -41,7 +41,7 @@ interface Equip {
 // qtd_retornada/avaria: registro do retorno (null = ainda não conferido).
 interface Item { equipamento_id: number; qtd: number; qtd_retornada: number | null; avaria: string | null }
 interface ItemVeiculo { veiculo_id: number; motorista_id: number | null }
-interface Membro { pessoa_id: number; funcao: string; valor: number | null; pago: boolean }
+interface Membro { pessoa_id: number; funcao: string; valor: number | null; pago: boolean; dj: boolean } // dj: fica no quadro DJs, não em Equipe
 interface Pessoa { id: number; nome: string; valor_padrao_centavos: number | null; dj: number }
 interface Veiculo { id: number; modelo: string; placa: string | null }
 
@@ -171,6 +171,7 @@ export class OsFormComponent {
         funcao: txt(m.funcao),
         valor: m.valor_pago_centavos == null ? null : m.valor_pago_centavos / 100,
         pago: !!m.pago,
+        dj: m.funcao === "DJ",
       })),
     );
     // Por último: o formulário só aparece com tudo carregado. Salvar com as listas vazias apagaria os itens da OS.
@@ -354,14 +355,32 @@ export class OsFormComponent {
 
   // DJs do cadastro de funcionários: na OS são membros da equipe com a função "DJ".
   djs = computed(() => this.pessoas().filter((p) => p.dj));
-  membroDj(pessoaId: number) {
-    return this.equipe().find((m) => m.pessoa_id === pessoaId && m.funcao === "DJ");
+  djsNaOs() {
+    return this.equipe().filter((m) => m.dj);
   }
-  marcarDj(p: Pessoa, toca: boolean) {
-    const outros = this.equipe().filter((m) => m.pessoa_id !== p.id);
-    const atual = this.equipe().find((m) => m.pessoa_id === p.id);
-    const valor = p.valor_padrao_centavos == null ? null : p.valor_padrao_centavos / 100;
-    this.equipe.set(toca ? [...outros, { pessoa_id: p.id, valor, pago: false, ...atual, funcao: "DJ" }] : outros);
+  semDjs() {
+    return this.equipe().filter((m) => !m.dj);
+  }
+  // O Rafael não é do cadastro: tem cachê e agenda próprios na OS.
+  readonly RAFAEL = -1;
+  novoDj = 0;
+  adicionarDj() {
+    const id = this.novoDj;
+    if (!id) return;
+    this.novoDj = 0;
+    if (id === this.RAFAEL) {
+      this.os.set({ ...this.os()!, dj_rafael: true });
+      return;
+    }
+    const atual = this.equipe().find((m) => m.pessoa_id === id); // já estava na equipe com outra função
+    const padrao = this.pessoaPorId().get(id)?.valor_padrao_centavos;
+    this.equipe.set([
+      ...this.equipe().filter((m) => m !== atual),
+      { pessoa_id: id, valor: padrao == null ? null : padrao / 100, pago: false, ...atual, funcao: "DJ", dj: true },
+    ]);
+  }
+  removerRafael() {
+    this.os.set({ ...this.os()!, dj_rafael: false, cache: null, cache_rafael_recebido: false });
   }
 
   adicionarMembro() {
@@ -370,7 +389,7 @@ export class OsFormComponent {
     const padrao = this.pessoaPorId().get(pessoa_id)?.valor_padrao_centavos;
     this.equipe.set([
       ...this.equipe(),
-      { pessoa_id, funcao: funcao.trim(), valor: padrao == null ? null : padrao / 100, pago: false },
+      { pessoa_id, funcao: funcao.trim(), valor: padrao == null ? null : padrao / 100, pago: false, dj: funcao.trim() === "DJ" },
     ]);
     this.novoMembro = { pessoa_id: 0, funcao: "" };
   }

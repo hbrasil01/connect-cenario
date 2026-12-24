@@ -68,41 +68,59 @@
 
       <div class="cartao largo destaque-rafael">
         <h2>DJs</h2>
-        <label class="check">
-          <input name="dj_rafael" type="checkbox" [(ngModel)]="o.dj_rafael" />
-          Rafael Justen
-        </label>
-        @if (rafaelOcupado()) {
-          <p class="erro" role="alert">Rafael já toca neste período: {{ rafaelOcupado() }}.</p>
-        }
-        @if (o.dj_rafael) {
-          <div class="grade">
-            <label>Cachê (R$) <input name="cache" type="number" min="0" step="0.01" [(ngModel)]="o.cache" /></label>
-            <label class="check">
-              <input name="cache_recebido" type="checkbox" [(ngModel)]="o.cache_rafael_recebido" />
-              Cachê recebido
-            </label>
-          </div>
-        }
-        @for (p of djs(); track p.id) {
-          <label class="check">
-            <input [name]="'dj' + p.id" type="checkbox" [ngModel]="!!membroDj(p.id)" (ngModelChange)="marcarDj(p, $event)"
-              [disabled]="!membroDj(p.id) && pessoasOcupadas().has(p.id)" />
-            {{ p.nome }}
+        <div class="linha-add">
+          <label class="cresce">
+            DJ
+            <select name="novo_dj" [(ngModel)]="novoDj">
+              <option [ngValue]="0">Selecione…</option>
+              <option [ngValue]="RAFAEL" [disabled]="o.dj_rafael || !!rafaelOcupado()">
+                Rafael Justen{{ rafaelOcupado() ? " — ocupado: " + rafaelOcupado() : "" }}
+              </option>
+              @for (p of djs(); track p.id) {
+                <option [ngValue]="p.id" [disabled]="pessoasOcupadas().has(p.id)">
+                  {{ p.nome }}{{ pessoasOcupadas().has(p.id) ? " — ocupado: " + pessoasOcupadas().get(p.id) : "" }}
+                </option>
+              }
+            </select>
           </label>
-          @if (pessoasOcupadas().get(p.id); as onde) {
-            <p class="erro" role="alert">{{ p.nome }} já está em {{ onde }}.</p>
-          }
-          @if (membroDj(p.id); as m) {
-            <div class="grade">
-              <label>Valor (R$) <input [name]="'dj_valor' + p.id" type="number" min="0" step="0.01" [(ngModel)]="m.valor" /></label>
-              <label class="check">
-                <input [name]="'dj_pago' + p.id" type="checkbox" [(ngModel)]="m.pago" />
-                Pago
-              </label>
-            </div>
-          }
-        }
+          <button type="button" class="secundario" (click)="adicionarDj()">Adicionar</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>DJ</th><th class="num">Valor (R$)</th><th>Pago</th><th><span class="sr-only">Ações</span></th></tr>
+          </thead>
+          <tbody>
+            @if (o.dj_rafael) {
+              <tr [class.falta]="rafaelOcupado()">
+                <td>
+                  Rafael Justen
+                  @if (rafaelOcupado()) {
+                    <br /><small class="erro">Já toca em {{ rafaelOcupado() }}</small>
+                  }
+                </td>
+                <td class="num"><input class="qtd" name="cache" type="number" min="0" step="0.01" [(ngModel)]="o.cache" aria-label="Cachê do Rafael" /></td>
+                <td><input name="cache_recebido" type="checkbox" [(ngModel)]="o.cache_rafael_recebido" aria-label="Cachê do Rafael recebido" /></td>
+                <td class="acoes"><button type="button" class="perigo" (click)="removerRafael()">Remover</button></td>
+              </tr>
+            }
+            @for (m of djsNaOs(); track m.pessoa_id) {
+              <tr [class.falta]="pessoasOcupadas().has(m.pessoa_id)">
+                <td>
+                  {{ pessoaPorId().get(m.pessoa_id)?.nome }}
+                  @if (pessoasOcupadas().get(m.pessoa_id); as onde) {
+                    <br /><small class="erro">Já está em {{ onde }}</small>
+                  }
+                </td>
+                <td class="num"><input class="qtd" type="number" min="0" step="0.01" [name]="'dj_valor' + m.pessoa_id" [(ngModel)]="m.valor" aria-label="Valor" /></td>
+                <td><input type="checkbox" [name]="'dj_pago' + m.pessoa_id" [(ngModel)]="m.pago" aria-label="Pago" /></td>
+                <td class="acoes"><button type="button" class="perigo" (click)="removerMembro(m)">Remover</button></td>
+              </tr>
+            }
+            @if (!o.dj_rafael && !djsNaOs().length) {
+              <tr><td colspan="4">Nenhum DJ na OS.</td></tr>
+            }
+          </tbody>
+        </table>
         @if (!djs().length) {
           <p class="aviso">Para outros DJs aparecerem aqui, marque "É DJ" no cadastro de Funcionários.</p>
         }
@@ -251,7 +269,7 @@
             <tr><th>Funcionário</th><th>Função</th><th class="num">Valor (R$)</th><th>Pago</th><th><span class="sr-only">Ações</span></th></tr>
           </thead>
           <tbody>
-            @for (m of equipe(); track m.pessoa_id) {
+            @for (m of semDjs(); track m.pessoa_id) {
               <tr>
                 <td>{{ pessoaPorId().get(m.pessoa_id)?.nome }}</td>
                 <td><input [name]="'funcao' + m.pessoa_id" [(ngModel)]="m.funcao" aria-label="Função" /></td>
