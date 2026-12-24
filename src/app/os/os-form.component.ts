@@ -6,7 +6,7 @@ import { db, paraCentavos, reais } from "../db";
 import { avisar, confirmar } from "../dialogo";
 
 class Conflito extends Error {}
-import { agora, ITEM_LIVRE_SQL, ONDE_ITENS_SQL, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
+import { agora, diaDoEvento, ITEM_LIVRE_SQL, ONDE_ITENS_SQL, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
 
 interface Ocupado { id: number; os_id: number; cliente: string }
 // id → "OS nº 12 (Ana)": onde a pessoa/veículo já está no período.
@@ -78,6 +78,7 @@ export class OsFormComponent {
   ondeItens = signal(new Map<number, string>()); // em quais OS o item está no período
   private consulta = 0; // número da última conferência pedida
   pessoasOcupadas = signal(new Map<number, string>());
+  djsOcupados = signal(new Map<number, string>()); // no dia do evento
   veiculosOcupados = signal(new Map<number, string>());
   rafaelOcupado = signal(""); // "" = livre
 
@@ -195,25 +196,30 @@ export class OsFormComponent {
       this.disponivel.set(new Map());
       this.ondeItens.set(new Map());
       this.pessoasOcupadas.set(new Map());
+      this.djsOcupados.set(new Map());
       this.veiculosOcupados.set(new Map());
       this.rafaelOcupado.set("");
       return;
     }
     const { inicio, fim } = periodoOs(o);
     const p = [o.id, inicio, fim];
+    const dia = diaDoEvento(o.data_evento);
+    const pDj = [o.id, dia.inicio, dia.fim];
     const hora = agora();
     const c = conn ?? (await db);
     const itens = await c.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [...p, hora]);
     const onde = await c.select<Ocupado[]>(ONDE_ITENS_SQL, [...p, hora]);
     const pessoas = await c.select<Ocupado[]>(PESSOAS_OCUPADAS_SQL, p);
+    const djs = await c.select<Ocupado[]>(PESSOAS_OCUPADAS_SQL, pDj);
     const veiculos = await c.select<Ocupado[]>(VEICULOS_OCUPADOS_SQL, p);
-    const rafael = await c.select<{ os_id: number; cliente: string }[]>(RAFAEL_OCUPADO_SQL, p);
+    const rafael = await c.select<{ os_id: number; cliente: string }[]>(RAFAEL_OCUPADO_SQL, pDj);
     if (consulta !== this.consulta) return; // a data mudou enquanto consultava: vale só a resposta mais nova
     this.disponivel.set(new Map(itens.map((l) => [l.id, l.disponivel])));
     const lugares = new Map<number, string>();
     for (const l of onde) lugares.set(l.id, [lugares.get(l.id), `OS nº ${l.os_id} (${l.cliente})`].filter(Boolean).join(", "));
     this.ondeItens.set(lugares);
     this.pessoasOcupadas.set(ondeEsta(pessoas));
+    this.djsOcupados.set(ondeEsta(djs));
     this.veiculosOcupados.set(ondeEsta(veiculos));
     this.rafaelOcupado.set(rafael.map((r) => `OS nº ${r.os_id} (${r.cliente})`).join(", "));
   }
@@ -478,8 +484,9 @@ export class OsFormComponent {
           : []),
       ]),
       ...this.equipe()
-        .filter((m) => this.pessoasOcupadas().has(m.pessoa_id))
-        .map((m) => `${nome(m.pessoa_id)} já está em ${this.pessoasOcupadas().get(m.pessoa_id)}`),
+        .map((m) => ({ id: m.pessoa_id, onde: (m.dj ? this.djsOcupados() : this.pessoasOcupadas()).get(m.pessoa_id) }))
+        .filter((m) => m.onde)
+        .map((m) => `${nome(m.id)} já está em ${m.onde}`),
     ];
   }
 

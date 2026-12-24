@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import {
   conflitosDaOs,
+  diaDoEvento,
   ITEM_LIVRE_SQL,
   PESSOAS_OCUPADAS_SQL,
   periodoOs,
@@ -112,6 +113,28 @@ test("DJ Rafael: não toca em dois eventos que se cruzam", () => {
   assert.deepEqual(r.map((x) => x.os_id), [11], "OS 12 voltou, só a 11 conflita");
   assert.deepEqual(rodar(db, RAFAEL_OCUPADO_SQL, 11, "2026-12-20T00:00", "2026-12-20T23:59"), [], "a própria OS não conflita");
   assert.deepEqual(rodar(db, RAFAEL_OCUPADO_SQL, 0, "2026-12-21T12:00", "2026-12-21T18:00"), [], "domingo livre");
+});
+
+test("DJ: bloqueia só no dia do evento, não na montagem nem na desmontagem", async () => {
+  const db = banco();
+  // OS 20: monta dia 8, evento dia 10, desmonta dia 12. Rafael e João (DJ) tocam; Maria é da equipe.
+  db.exec(`INSERT INTO os (id, cliente, data_evento, data_montagem, data_desmontagem, hora_saida, dj_rafael)
+      VALUES (20, 'Duda', '2027-02-10', '2027-02-08', '2027-02-12', '14:00', 1);
+    INSERT INTO os_equipe (os_id, pessoa_id, funcao) VALUES (20, 1, 'DJ'), (20, 2, 'Montagem');`);
+  const ocupados = (dia: string) => {
+    const { inicio, fim } = diaDoEvento(dia);
+    return [rodar(db, RAFAEL_OCUPADO_SQL, 0, inicio, fim).length, rodar(db, PESSOAS_OCUPADAS_SQL, 0, inicio, fim).map((x) => x.id).sort()];
+  };
+  assert.deepEqual(ocupados("2027-02-08"), [0, [2]], "montagem: DJs livres, equipe não");
+  assert.deepEqual(ocupados("2027-02-10"), [1, [1, 2]], "dia do evento: todos ocupados");
+  assert.deepEqual(ocupados("2027-02-12"), [0, [2]], "desmontagem: DJs livres");
+  // OS 21 monta no dia em que a 20 toca, mas o evento é no dia 11: o DJ pode; no dia 10, não.
+  db.exec(`INSERT INTO os (id, cliente, data_evento, data_montagem, dj_rafael) VALUES (21, 'Eva', '2027-02-11', '2027-02-10', 1);
+    INSERT INTO os_equipe (os_id, pessoa_id, funcao) VALUES (21, 1, 'DJ');`);
+  const tx = { select: async (sql: string, p: any[] = []) => rodar(db, sql, ...p) as any };
+  assert.deepEqual(await conflitosDaOs(tx, 21, "2026-12-01T00:00"), []);
+  db.exec("UPDATE os SET data_evento = '2027-02-10' WHERE id = 21");
+  assert.deepEqual(await conflitosDaOs(tx, 21, "2026-12-01T00:00"), ["João já está em OS nº 20 (Duda)", "DJ Rafael Justen já toca em OS nº 20 (Duda)"]);
 });
 
 test("pessoas: equipe e motorista contam, nas duas empresas", () => {

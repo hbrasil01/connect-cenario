@@ -77,8 +77,8 @@
                 Rafael Justen{{ rafaelOcupado() ? " — ocupado: " + rafaelOcupado() : "" }}
               </option>
               @for (p of djs(); track p.id) {
-                <option [ngValue]="p.id" [disabled]="pessoasOcupadas().has(p.id)">
-                  {{ p.nome }}{{ pessoasOcupadas().has(p.id) ? " — ocupado: " + pessoasOcupadas().get(p.id) : "" }}
+                <option [ngValue]="p.id" [disabled]="djsOcupados().has(p.id)">
+                  {{ p.nome }}{{ djsOcupados().has(p.id) ? " — ocupado: " + djsOcupados().get(p.id) : "" }}
                 </option>
               }
             </select>
@@ -104,10 +104,10 @@
               </tr>
             }
             @for (m of djsNaOs(); track m.pessoa_id) {
-              <tr [class.falta]="pessoasOcupadas().has(m.pessoa_id)">
+              <tr [class.falta]="djsOcupados().has(m.pessoa_id)">
                 <td>
                   {{ pessoaPorId().get(m.pessoa_id)?.nome }}
-                  @if (pessoasOcupadas().get(m.pessoa_id); as onde) {
+                  @if (djsOcupados().get(m.pessoa_id); as onde) {
                     <br /><small class="erro">Já está em {{ onde }}</small>
                   }
                 </td>

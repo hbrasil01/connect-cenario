@@ -19,6 +19,13 @@ const cruza = (o: string) => `${o}.id <> $1 AND ${o}.status <> 'voltou' AND ${in
 const seguraItem = (o: string, agora: string) =>
   `${o}.id <> $1 AND ${o}.status <> 'voltou' AND ${inicio(o)} < $3 AND (${fim(o)} > $2 OR ${fim(o)} < ${agora})`;
 
+// DJ só ocupa o dia do evento: não vai na montagem, na saída do galpão nem na desmontagem.
+const djToca = (o: string) =>
+  `${o}.id <> $1 AND ${o}.status <> 'voltou' AND ${o}.data_evento || 'T00:00' < $3 AND ${o}.data_evento || 'T23:59' > $2`;
+
+/** Período pedido para um DJ: o dia do evento inteiro. */
+export const diaDoEvento = (data: string) => ({ inicio: `${data}T00:00`, fim: `${data}T23:59` });
+
 /** Hora local em AAAA-MM-DDTHH:MM, o mesmo formato dos períodos. */
 export const agora = () => new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "T");
 
@@ -36,9 +43,10 @@ export const ONDE_ITENS_SQL = `
 SELECT oi.equipamento_id AS id, o.id AS os_id, o.cliente FROM os_itens oi JOIN os o ON o.id = oi.os_id
 WHERE ${seguraItem("o", "$4")} ORDER BY o.id`;
 
-/** Pessoas já escaladas (equipe ou motorista) em outra OS, de qualquer empresa, no período. */
+/** Pessoas já escaladas (equipe, motorista ou DJ) em outra OS no período. Para um DJ, o período pedido é diaDoEvento(). */
 export const PESSOAS_OCUPADAS_SQL = `
-SELECT oe.pessoa_id AS id, o.id AS os_id, o.cliente FROM os_equipe oe JOIN os o ON o.id = oe.os_id WHERE ${cruza("o")}
+SELECT oe.pessoa_id AS id, o.id AS os_id, o.cliente FROM os_equipe oe JOIN os o ON o.id = oe.os_id
+WHERE CASE WHEN oe.funcao = 'DJ' THEN ${djToca("o")} ELSE ${cruza("o")} END
 UNION
 SELECT ov.motorista_id, o.id, o.cliente FROM os_veiculos ov JOIN os o ON o.id = ov.os_id
 WHERE ov.motorista_id IS NOT NULL AND ${cruza("o")}`;
@@ -47,9 +55,9 @@ WHERE ov.motorista_id IS NOT NULL AND ${cruza("o")}`;
 export const VEICULOS_OCUPADOS_SQL = `
 SELECT ov.veiculo_id AS id, o.id AS os_id, o.cliente FROM os_veiculos ov JOIN os o ON o.id = ov.os_id WHERE ${cruza("o")}`;
 
-/** Outros eventos em que o Rafael toca no período. */
+/** Outros eventos em que o Rafael toca no mesmo dia (período = diaDoEvento()). */
 export const RAFAEL_OCUPADO_SQL = `
-SELECT o.id AS os_id, o.cliente FROM os o WHERE o.dj_rafael = 1 AND ${cruza("o")}`;
+SELECT o.id AS os_id, o.cliente FROM os o WHERE o.dj_rafael = 1 AND ${djToca("o")}`;
 
 /** OS ainda não devolvidas que usam um item ($1), com seu período: para não baixar o estoque abaixo do reservado. */
 export const RESERVAS_DO_ITEM_SQL = `
@@ -78,6 +86,8 @@ export async function conflitosDaOs(tx: Pick<Conexao, "select">, id: number, hor
     data_evento: o.data_evento, data_montagem: o.data_montagem ?? "", data_desmontagem: o.data_desmontagem ?? "", hora_saida: o.hora_saida ?? "",
   });
   const p = [id, inicio, fim];
+  const dia = diaDoEvento(o.data_evento);
+  const pDj = [id, dia.inicio, dia.fim];
   type Ocupado = { id: number; os_id: number; cliente: string };
   const em = (l: { os_id: number; cliente: string }) => `OS nº ${l.os_id} (${l.cliente})`;
   const conflitos: string[] = [];
@@ -98,16 +108,19 @@ export async function conflitosDaOs(tx: Pick<Conexao, "select">, id: number, hor
   const veiculosOcupados = await tx.select<Ocupado[]>(VEICULOS_OCUPADOS_SQL, p);
   const pessoas = await tx.select<{ id: number; nome: string }[]>(
     `SELECT id, nome FROM pessoas WHERE id IN (SELECT pessoa_id FROM os_equipe WHERE os_id = $1
-     UNION SELECT motorista_id FROM os_veiculos WHERE os_id = $1)`, [id]);
+       AND funcao IS NOT 'DJ' UNION SELECT motorista_id FROM os_veiculos WHERE os_id = $1)`, [id]);
+  const djs = await tx.select<{ id: number; nome: string }[]>(
+    "SELECT p.id, p.nome FROM os_equipe oe JOIN pessoas p ON p.id = oe.pessoa_id WHERE oe.os_id = $1 AND oe.funcao = 'DJ'", [id]);
+  const djsOcupados = await tx.select<Ocupado[]>(PESSOAS_OCUPADAS_SQL, pDj);
   const pessoasOcupadas = await tx.select<Ocupado[]>(PESSOAS_OCUPADAS_SQL, p);
-  for (const [quem, ocupados] of [[veiculos, veiculosOcupados], [pessoas, pessoasOcupadas]] as const) {
+  for (const [quem, ocupados] of [[veiculos, veiculosOcupados], [pessoas, pessoasOcupadas], [djs, djsOcupados]] as const) {
     for (const x of quem) {
       const l = ocupados.find((l) => l.id === x.id);
       if (l) conflitos.push(`${x.nome} já está em ${em(l)}`);
     }
   }
   if (o.dj_rafael) {
-    const [l] = await tx.select<{ os_id: number; cliente: string }[]>(RAFAEL_OCUPADO_SQL, p);
+    const [l] = await tx.select<{ os_id: number; cliente: string }[]>(RAFAEL_OCUPADO_SQL, pDj);
     if (l) conflitos.push(`DJ Rafael Justen já toca em ${em(l)}`);
   }
   return conflitos;
