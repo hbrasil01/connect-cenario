@@ -3,17 +3,6 @@
 // Sem imports de valor: o teste (tests/regras.test.ts) carrega este arquivo direto no Node.
 import type { Conexao } from "./banco";
 
-export type Marca = "connect" | "cenario";
-export const EMPRESA: Record<Marca, string> = { connect: "Connect", cenario: "Cenário" };
-
-/** De quem é a OS: decidido pelo material que vai nela (e pelo DJ Rafael, que é da Connect). Vazio = ainda sem material. */
-export function empresasDaOs(marcasDosItens: Iterable<string>, rafael: unknown): Marca[] {
-  const m = new Set(marcasDosItens);
-  if (rafael) m.add("connect");
-  return (["connect", "cenario"] as const).filter((x) => m.has(x));
-}
-export const nomeEmpresas = (e: Marca[]) => e.map((m) => EMPRESA[m]).join(" + ") || "Sem material";
-
 // Período de uma OS, em texto AAAA-MM-DDTHH:MM (compara em ordem alfabética = cronológica):
 // do dia da montagem (hora de saída do galpão, ou 00:00) até 23:59 do dia da desmontagem.
 // Sem hora de retorno de propósito: imprevistos acontecem; segura o dia inteiro. Vazias = o próprio dia do evento.
@@ -60,7 +49,7 @@ SELECT ov.veiculo_id AS id, o.id AS os_id, o.cliente FROM os_veiculos ov JOIN os
 
 /** Outros eventos em que o Rafael toca no período. */
 export const RAFAEL_OCUPADO_SQL = `
-SELECT o.id AS os_id, o.cliente FROM os o WHERE o.marca = 'connect' AND o.dj_rafael = 1 AND ${cruza("o")}`;
+SELECT o.id AS os_id, o.cliente FROM os o WHERE o.dj_rafael = 1 AND ${cruza("o")}`;
 
 /** OS ainda não devolvidas que usam um item ($1), com seu período: para não baixar o estoque abaixo do reservado. */
 export const RESERVAS_DO_ITEM_SQL = `

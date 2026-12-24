@@ -357,8 +357,8 @@ app-login { flex: 1; display: flex; }
 .folha-logos { display: flex; align-items: flex-end; gap: 8mm; }
 .logo-connect { display: block; width: 62mm; }
 .logo-cenario { display: block; width: 50mm; }
-.duas .logo-connect { width: 52mm; }
-.duas .logo-cenario { width: 40mm; }
+.folha-logos .logo-connect { width: 52mm; }
+.folha-logos .logo-cenario { width: 40mm; }
 .logo-sub { font-family: var(--titulo-sans); font-size: 7.5pt; letter-spacing: 0.2em; text-transform: uppercase; margin-top: 1.5mm; color: #333; }
 .folha-numero { text-align: right; }
 .folha-os-n { font-family: var(--serifa); font-size: 22pt; line-height: 1; }

@@ -52,7 +52,7 @@ export class RafaelComponent {
     this.shows.set(
       await conn.select<Show[]>(
         `SELECT id, cliente, local, data_evento, hora_evento, status, cache_rafael_centavos, cache_rafael_recebido
-         FROM os WHERE marca = 'connect' AND dj_rafael = 1 ORDER BY data_evento, hora_evento`,
+         FROM os WHERE dj_rafael = 1 ORDER BY data_evento, hora_evento`,
       ),
     );
   }

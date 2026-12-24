@@ -9,18 +9,14 @@
 
   <article class="folha-os">
     <header class="folha-topo">
-      <div class="folha-logos" [class.duas]="logo('connect') && logo('cenario')">
-        @if (logo("connect")) {
-          <div class="folha-logo">
-            <app-logo-connect class="logo-connect" />
-            <span class="logo-sub">DJs e Sonorização</span>
-          </div>
-        }
-        @if (logo("cenario")) {
-          <div class="folha-logo">
-            <app-logo-cenario class="logo-cenario" />
-          </div>
-        }
+      <div class="folha-logos">
+        <div class="folha-logo">
+          <app-logo-connect class="logo-connect" />
+          <span class="logo-sub">DJs e Sonorização</span>
+        </div>
+        <div class="folha-logo">
+          <app-logo-cenario class="logo-cenario" />
+        </div>
       </div>
       <div class="folha-numero">
         <div class="folha-os-n">OS nº {{ o.id }}</div>

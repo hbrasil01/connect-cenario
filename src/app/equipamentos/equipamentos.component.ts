@@ -3,11 +3,10 @@ import { FormsModule } from "@angular/forms";
 import type { Conexao } from "../banco";
 import { dataBR, db, emUso, normalizar } from "../db";
 import { avisar, confirmar } from "../dialogo";
-import { agora, EMPRESA, ITEM_LIVRE_SQL, Marca, RESERVAS_DO_ITEM_SQL } from "../regras";
+import { agora, ITEM_LIVRE_SQL, RESERVAS_DO_ITEM_SQL } from "../regras";
 
 interface Equipamento {
   id: number; // 0 = ainda não salvo
-  marca: Marca | "";
   categoria: string;
   nome: string;
   modelo: string | null;
@@ -26,11 +25,8 @@ const vazio = (s: string | null) => s?.trim() || null;
   templateUrl: "./equipamentos.component.html",
 })
 export class EquipamentosComponent {
-  EMPRESA: Record<string, string> = EMPRESA;
-
   itens = signal<Equipamento[]>([]);
   busca = signal("");
-  empresa = signal<Marca | "">("");
   categoria = signal("");
   categorias = computed(() => [...new Set(this.itens().map((i) => i.categoria))].sort());
   filtrados = computed(() => {
@@ -38,7 +34,6 @@ export class EquipamentosComponent {
     const cat = this.categoria();
     return this.itens().filter(
       (i) =>
-        (!this.empresa() || i.marca === this.empresa()) &&
         (!cat || i.categoria === cat) &&
         normalizar([i.categoria, i.nome, i.modelo, i.cor, i.tamanho, i.material].join(" ")).includes(b),
     );
@@ -54,7 +49,7 @@ export class EquipamentosComponent {
     const conn = await db;
     this.itens.set(
       await conn.select<Equipamento[]>(
-        `SELECT id, marca, categoria, nome, modelo, cor, tamanho, material, qtd_total, obs
+        `SELECT id, categoria, nome, modelo, cor, tamanho, material, qtd_total, obs
          FROM equipamentos ORDER BY categoria, nome, modelo`,
       ),
     );
@@ -64,7 +59,6 @@ export class EquipamentosComponent {
     this.erro.set("");
     this.editando.set({
       id: 0,
-      marca: this.empresa(),
       categoria: this.categoria(),
       nome: "",
       modelo: "",
@@ -86,10 +80,6 @@ export class EquipamentosComponent {
     const categoria = e.categoria.trim();
     const nome = e.nome.trim();
     const qtd = Number(e.qtd_total);
-    if (!e.marca) {
-      this.erro.set("Escolha a empresa dona do item.");
-      return;
-    }
     if (!categoria || !nome) {
       this.erro.set("Informe categoria e nome.");
       return;
@@ -98,7 +88,7 @@ export class EquipamentosComponent {
       this.erro.set("Quantidade deve ser um número inteiro, zero ou maior.");
       return;
     }
-    const campos = [categoria, nome, vazio(e.modelo), vazio(e.cor), vazio(e.tamanho), vazio(e.material), qtd, vazio(e.obs), e.marca];
+    const campos = [categoria, nome, vazio(e.modelo), vazio(e.cor), vazio(e.tamanho), vazio(e.material), qtd, vazio(e.obs)];
     try {
       const conn = await db;
       if (e.id) {
@@ -108,7 +98,7 @@ export class EquipamentosComponent {
           if (!curtas.length) {
             await tx.execute(
               `UPDATE equipamentos SET categoria = $1, nome = $2, modelo = $3, cor = $4, tamanho = $5,
-               material = $6, qtd_total = $7, obs = $8, marca = $9 WHERE id = $10`,
+               material = $6, qtd_total = $7, obs = $8 WHERE id = $9`,
               [...campos, e.id],
             );
           }
@@ -120,8 +110,8 @@ export class EquipamentosComponent {
         }
       } else {
         await conn.execute(
-          `INSERT INTO equipamentos (categoria, nome, modelo, cor, tamanho, material, qtd_total, obs, marca)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+          `INSERT INTO equipamentos (categoria, nome, modelo, cor, tamanho, material, qtd_total, obs)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
           campos,
         );
       }

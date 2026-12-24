@@ -10,7 +10,7 @@ import { PessoasComponent } from "./pessoas/pessoas.component";
 import { RafaelComponent } from "./rafael/rafael.component";
 import { VeiculosComponent } from "./veiculos/veiculos.component";
 
-// Um acervo e uma lista de OS para as duas empresas; a OS é Connect, Cenário ou as duas conforme o material.
+// Um acervo e uma lista de OS para as duas empresas.
 export const routes: Routes = [
   { path: "", redirectTo: "os", pathMatch: "full" },
 

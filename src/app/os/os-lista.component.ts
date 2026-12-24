@@ -3,7 +3,7 @@ import { FormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import { dataBR, db, hoje, normalizar, STATUS_OS } from "../db";
 import { avisar, confirmar } from "../dialogo";
-import { conflitosDaOs, EMPRESA, empresasDaOs, Marca, nomeEmpresas } from "../regras";
+import { conflitosDaOs } from "../regras";
 
 interface OsResumo {
   id: number;
@@ -13,7 +13,6 @@ interface OsResumo {
   data_desmontagem: string | null;
   status: string;
   dj_rafael: number;
-  marcas: string | null; // empresas dos itens: "connect,cenario"
 }
 
 @Component({
@@ -24,22 +23,18 @@ interface OsResumo {
 export class OsListaComponent {
   dataBR = dataBR;
   STATUS_OS = STATUS_OS;
-  EMPRESA = EMPRESA;
-  nomeEmpresas = nomeEmpresas;
 
   lista = signal<OsResumo[]>([]);
-  // Locais com layout (um por empresa): atalho para abrir a OS já preenchida.
-  layouts = signal<{ id: number; marca: Marca; local_id: number; nome: string; itens: number }[]>([]);
+  // Locais com layout (modelo): atalho para abrir a OS já preenchida.
+  layouts = signal<{ local_id: number; nome: string; itens: number }[]>([]);
   busca = signal("");
   periodo = signal<"proximas" | "passadas" | "todas">("proximas");
   status = signal("");
-  empresa = signal<Marca | "">(""); // OS das duas empresas aparece nos dois filtros
   filtrados = computed(() => {
     const b = normalizar(this.busca());
     const h = hoje();
     const lista = this.lista().filter(
       (o) =>
-        (!this.empresa() || this.empresas(o).includes(this.empresa() as Marca)) &&
         (!this.status() || o.status === this.status()) &&
         (this.periodo() === "todas" || (this.periodo() === "proximas" ? o.data_evento >= h || this.pendente(o) : o.data_evento < h)) &&
         normalizar(`${o.id} ${o.cliente} ${o.local ?? ""}`).includes(b),
@@ -47,10 +42,6 @@ export class OsListaComponent {
     // Próximas: a mais perto primeiro. Passadas/todas: a mais recente primeiro.
     return this.periodo() === "proximas" ? lista.reverse() : lista;
   });
-
-  empresas(o: OsResumo) {
-    return empresasDaOs(o.marcas?.split(",") ?? [], o.dj_rafael);
-  }
 
   // Já passou da desmontagem e ninguém marcou que voltou: o material continua preso nesta OS.
   pendente(o: OsResumo) {
@@ -65,16 +56,14 @@ export class OsListaComponent {
     const conn = await db;
     this.layouts.set(
       await conn.select(
-        `SELECT m.id, m.marca, m.local_id, l.nome, COUNT(mi.equipamento_id) AS itens
+        `SELECT m.local_id, l.nome, COUNT(mi.equipamento_id) AS itens
          FROM modelos m JOIN locais l ON l.id = m.local_id LEFT JOIN modelo_itens mi ON mi.modelo_id = m.id
-         GROUP BY m.id ORDER BY l.nome, m.marca DESC`,
+         GROUP BY m.local_id ORDER BY l.nome`,
       ),
     );
     this.lista.set(
       await conn.select<OsResumo[]>(
-        `SELECT id, cliente, local, data_evento, data_desmontagem, status, dj_rafael,
-                (SELECT group_concat(DISTINCT e.marca) FROM os_itens oi JOIN equipamentos e ON e.id = oi.equipamento_id
-                 WHERE oi.os_id = os.id) AS marcas
+        `SELECT id, cliente, local, data_evento, data_desmontagem, status, dj_rafael
          FROM os ORDER BY data_evento DESC, id DESC`,
       ),
     );

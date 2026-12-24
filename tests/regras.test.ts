@@ -6,7 +6,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import {
   conflitosDaOs,
-  empresasDaOs,
   ITEM_LIVRE_SQL,
   PESSOAS_OCUPADAS_SQL,
   periodoOs,
@@ -155,12 +154,4 @@ test("conflitosDaOs: aponta o que está em outra OS, e onde", async () => {
   ], "reabrir a OS 12 poria o gerador e o Rafael em dois lugares");
   db.exec("INSERT INTO os_veiculos (os_id, veiculo_id, motorista_id) VALUES (12, 1, 1)");
   assert.deepEqual((await conflitosDaOs(tx, 12, hora)).slice(1, 3), ["Hilux já está em OS nº 11 (Bia)", "João já está em OS nº 10 (Ana)"]);
-});
-
-test("a empresa da OS sai do material (e do Rafael)", () => {
-  assert.deepEqual(empresasDaOs(["connect", "connect"], 0), ["connect"]);
-  assert.deepEqual(empresasDaOs(["cenario"], 0), ["cenario"]);
-  assert.deepEqual(empresasDaOs(["cenario", "connect"], 0), ["connect", "cenario"]);
-  assert.deepEqual(empresasDaOs(["cenario"], 1), ["connect", "cenario"], "Rafael é da Connect");
-  assert.deepEqual(empresasDaOs([], 0), [], "sem material ainda");
 });
