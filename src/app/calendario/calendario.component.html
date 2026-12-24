@@ -1,0 +1,68 @@
+<section>
+  <header class="topo">
+    <div>
+      <h1>Calendário</h1>
+      <p class="sub">{{ quantas(totalMes()) }} no mês</p>
+    </div>
+    <div class="acoes">
+      <button type="button" class="secundario" (click)="mudarMes(-1)" aria-label="Mês anterior">‹</button>
+      <strong class="cal-mes" aria-live="polite">{{ titulo() }}</strong>
+      <button type="button" class="secundario" (click)="mudarMes(1)" aria-label="Próximo mês">›</button>
+      <button type="button" class="secundario" (click)="irPara(hoje)">Hoje</button>
+    </div>
+  </header>
+
+  @if (erro()) {
+    <p class="erro" role="alert">{{ erro() }}</p>
+  }
+
+  <div class="calendario">
+    @for (s of SEMANA; track s) {
+      <div class="cal-semana" aria-hidden="true">{{ s }}</div>
+    }
+    @for (d of dias(); track d) {
+      <button type="button" class="cal-dia" [class.fora]="!d.startsWith(mes())" [class.hoje]="d === hoje"
+        [attr.aria-pressed]="d === dia()"
+        [attr.aria-label]="dataBR(d) + ': ' + quantas(porDia().get(d)?.length ?? 0)" (click)="irPara(d)">
+        <span class="cal-n">{{ +d.slice(8) }}</span>
+        @if (porDia().get(d); as fs) {
+          <span class="cal-qtd">{{ quantas(fs.length) }}</span>
+          <span class="cal-clientes">{{ fs[0].cliente }}{{ fs.length > 1 ? " +" + (fs.length - 1) : "" }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  <header class="topo cal-lista">
+    <h2>{{ dataBR(dia()) }} · {{ quantas(doDia().length) }}</h2>
+    <a class="botao" [routerLink]="['/os/nova']" [queryParams]="{ data: dia() }">+ Nova OS neste dia</a>
+  </header>
+  <table>
+    <thead>
+      <tr>
+        <th class="num">Nº</th>
+        <th>Início</th>
+        <th>Cliente</th>
+        <th>Local</th>
+        <th>Status</th>
+        <th><span class="sr-only">Ações</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (f of doDia(); track f.id) {
+        <tr>
+          <td class="num">{{ f.id }}</td>
+          <td>{{ f.hora_evento ?? "—" }}</td>
+          <td>{{ f.cliente }}</td>
+          <td>{{ f.local ?? "—" }}</td>
+          <td><span class="status" [attr.data-status]="f.status">{{ STATUS_OS[f.status] }}</span></td>
+          <td class="acoes"><a class="botao secundario" [routerLink]="['/os', f.id]">Abrir OS</a></td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="6">Nenhuma festa neste dia.</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
