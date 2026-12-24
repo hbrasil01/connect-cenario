@@ -4,8 +4,8 @@ import { db, usuario } from "../db";
 import { avisar, confirmar } from "../dialogo";
 import { gerarHash, problemaSenha } from "../senha";
 
-interface Usuario { id: number; nome: string; login: string; criado_em: string }
-interface Form { id: number; nome: string; login: string; senha: string; confirmar: string } // id 0 = novo
+interface Usuario { id: number; nome: string; login: string; criado_em: string; agenda_rafael: number }
+interface Form { id: number; nome: string; login: string; senha: string; confirmar: string; agendaRafael: boolean } // id 0 = novo
 
 @Component({
   selector: "app-usuarios",
@@ -24,17 +24,17 @@ export class UsuariosComponent {
 
   async carregar() {
     const conn = await db;
-    this.lista.set(await conn.select<Usuario[]>("SELECT id, nome, login, criado_em FROM usuarios ORDER BY nome"));
+    this.lista.set(await conn.select<Usuario[]>("SELECT id, nome, login, criado_em, agenda_rafael FROM usuarios ORDER BY nome"));
   }
 
   novo() {
     this.erro.set("");
-    this.editando.set({ id: 0, nome: "", login: "", senha: "", confirmar: "" });
+    this.editando.set({ id: 0, nome: "", login: "", senha: "", confirmar: "", agendaRafael: false });
   }
 
   editar(u: Usuario) {
     this.erro.set("");
-    this.editando.set({ id: u.id, nome: u.nome, login: u.login, senha: "", confirmar: "" });
+    this.editando.set({ id: u.id, nome: u.nome, login: u.login, senha: "", confirmar: "", agendaRafael: !!u.agenda_rafael });
   }
 
   async salvar() {
@@ -49,18 +49,19 @@ export class UsuariosComponent {
       if (p) return this.erro.set(p);
       if (f.senha !== f.confirmar) return this.erro.set("As senhas não conferem.");
     }
+    const agenda = f.agendaRafael ? 1 : 0;
     try {
       const conn = await db;
       if (!f.id) {
         const { salt, hash } = await gerarHash(f.senha);
-        await conn.execute("INSERT INTO usuarios (nome, login, senha_hash, salt) VALUES ($1, $2, $3, $4)", [nome, login, hash, salt]);
+        await conn.execute("INSERT INTO usuarios (nome, login, senha_hash, salt, agenda_rafael) VALUES ($1, $2, $3, $4, $5)", [nome, login, hash, salt, agenda]);
       } else if (trocarSenha) {
         const { salt, hash } = await gerarHash(f.senha);
-        await conn.execute("UPDATE usuarios SET nome = $1, login = $2, senha_hash = $3, salt = $4 WHERE id = $5", [nome, login, hash, salt, f.id]);
+        await conn.execute("UPDATE usuarios SET nome = $1, login = $2, senha_hash = $3, salt = $4, agenda_rafael = $5 WHERE id = $6", [nome, login, hash, salt, agenda, f.id]);
       } else {
-        await conn.execute("UPDATE usuarios SET nome = $1, login = $2 WHERE id = $3", [nome, login, f.id]);
+        await conn.execute("UPDATE usuarios SET nome = $1, login = $2, agenda_rafael = $3 WHERE id = $4", [nome, login, agenda, f.id]);
       }
-      if (f.id === this.eu()?.id) this.eu.set({ id: f.id, nome, login }); // nome novo já vale no histórico
+      if (f.id === this.eu()?.id) this.eu.set({ id: f.id, nome, login, agendaRafael: f.agendaRafael }); // nome novo já vale no histórico
       this.editando.set(null);
       await this.carregar();
     } catch (e) {

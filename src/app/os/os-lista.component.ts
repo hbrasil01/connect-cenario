@@ -12,7 +12,7 @@ interface OsResumo {
   data_evento: string;
   data_desmontagem: string | null;
   status: string;
-  dj_rafael: number;
+  djs: string | null;
 }
 
 @Component({
@@ -63,7 +63,11 @@ export class OsListaComponent {
     );
     this.lista.set(
       await conn.select<OsResumo[]>(
-        `SELECT id, cliente, local, data_evento, data_desmontagem, status, dj_rafael
+        `SELECT id, cliente, local, data_evento, data_desmontagem, status,
+                (SELECT group_concat(nome, ', ') FROM (
+                   SELECT 'Rafael Justen' AS nome WHERE os.dj_rafael = 1
+                   UNION ALL
+                   SELECT p.nome FROM os_equipe oe JOIN pessoas p ON p.id = oe.pessoa_id WHERE oe.os_id = os.id AND oe.funcao = 'DJ')) AS djs
          FROM os ORDER BY data_evento DESC, id DESC`,
       ),
     );

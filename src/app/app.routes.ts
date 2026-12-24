@@ -1,4 +1,6 @@
-import { Routes } from "@angular/router";
+import { inject } from "@angular/core";
+import { Router, Routes } from "@angular/router";
+import { usuario } from "./db";
 import { EquipamentosComponent } from "./equipamentos/equipamentos.component";
 import { HistoricoComponent } from "./historico/historico.component";
 import { UsuariosComponent } from "./usuarios/usuarios.component";
@@ -19,7 +21,7 @@ export const routes: Routes = [
   { path: "os/:id", component: OsFormComponent },
   { path: "os/:id/imprimir", component: OsImpressaoComponent },
   { path: "acervo", component: EquipamentosComponent },
-  { path: "rafael", component: RafaelComponent },
+  { path: "rafael", component: RafaelComponent, canActivate: [() => !!usuario()?.agendaRafael || inject(Router).parseUrl("/os")] },
 
   { path: "veiculos", component: VeiculosComponent },
   { path: "pessoas", component: PessoasComponent },

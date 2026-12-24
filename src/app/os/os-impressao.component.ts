@@ -45,6 +45,9 @@ export class OsImpressaoComponent {
     for (const i of this.itens()) m.set(i.categoria, [...(m.get(i.categoria) ?? []), i]);
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b, "pt-BR"));
   });
+  djs = computed(() =>
+    [...(this.os()?.dj_rafael ? ["Rafael Justen"] : []), ...this.equipe().filter((p) => p.funcao === "DJ").map((p) => p.nome)].join(", "),
+  );
   totalItens = computed(() => this.itens().reduce((s, i) => s + i.qtd, 0));
 
   constructor() {

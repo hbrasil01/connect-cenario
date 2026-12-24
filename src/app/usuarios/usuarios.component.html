@@ -18,6 +18,10 @@
           <input name="senha" type="password" [(ngModel)]="f.senha" autocomplete="new-password" />
         </label>
         <label>Confirmar senha <input name="confirmar" type="password" [(ngModel)]="f.confirmar" autocomplete="new-password" /></label>
+        <label class="check inteiro">
+          <input name="agenda_rafael" type="checkbox" [(ngModel)]="f.agendaRafael" />
+          É o DJ Rafael (mostra a agenda e os cachês dele no menu)
+        </label>
       </div>
       @if (erro()) {
         <p class="erro" role="alert">{{ erro() }}</p>

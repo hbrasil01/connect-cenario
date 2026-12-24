@@ -67,10 +67,10 @@
       </div>
 
       <div class="cartao largo destaque-rafael">
-        <h2>DJ Rafael Justen</h2>
+        <h2>DJs</h2>
         <label class="check">
           <input name="dj_rafael" type="checkbox" [(ngModel)]="o.dj_rafael" />
-          Rafael toca neste evento
+          Rafael Justen
         </label>
         @if (rafaelOcupado()) {
           <p class="erro" role="alert">Rafael já toca neste período: {{ rafaelOcupado() }}.</p>
@@ -83,6 +83,28 @@
               Cachê recebido
             </label>
           </div>
+        }
+        @for (p of djs(); track p.id) {
+          <label class="check">
+            <input [name]="'dj' + p.id" type="checkbox" [ngModel]="!!membroDj(p.id)" (ngModelChange)="marcarDj(p, $event)"
+              [disabled]="!membroDj(p.id) && pessoasOcupadas().has(p.id)" />
+            {{ p.nome }}
+          </label>
+          @if (pessoasOcupadas().get(p.id); as onde) {
+            <p class="erro" role="alert">{{ p.nome }} já está em {{ onde }}.</p>
+          }
+          @if (membroDj(p.id); as m) {
+            <div class="grade">
+              <label>Valor (R$) <input [name]="'dj_valor' + p.id" type="number" min="0" step="0.01" [(ngModel)]="m.valor" /></label>
+              <label class="check">
+                <input [name]="'dj_pago' + p.id" type="checkbox" [(ngModel)]="m.pago" />
+                Pago
+              </label>
+            </div>
+          }
+        }
+        @if (!djs().length) {
+          <p class="aviso">Para outros DJs aparecerem aqui, marque "É DJ" no cadastro de Funcionários.</p>
         }
       </div>
 

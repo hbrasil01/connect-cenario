@@ -35,8 +35,8 @@
         </div>
         <div><span class="r">Evento · início</span>{{ dataBR(o.data_evento) }} · {{ o.hora_evento ?? "—" }}</div>
         <div><span class="r">Desmontagem prevista</span>{{ dataBR(o.data_desmontagem ?? o.data_evento) }}</div>
-        @if (o.dj_rafael) {
-          <div class="inteiro"><span class="r">DJ</span>Rafael Justen</div>
+        @if (djs()) {
+          <div class="inteiro"><span class="r">DJ</span>{{ djs() }}</div>
         }
       </div>
     </section>

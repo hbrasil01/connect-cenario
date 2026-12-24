@@ -7,7 +7,9 @@
 
     <a routerLink="/os" routerLinkActive="ativo">Ordens de serviço</a>
     <a routerLink="/acervo" routerLinkActive="ativo">Acervo</a>
-    <a routerLink="/rafael" routerLinkActive="ativo" class="menu-rafael">DJ Rafael Justen</a>
+    @if (u.agendaRafael) {
+      <a routerLink="/rafael" routerLinkActive="ativo" class="menu-rafael">DJ Rafael Justen</a>
+    }
     <a routerLink="/locais" routerLinkActive="ativo">Locais</a>
     <a routerLink="/pessoas" routerLinkActive="ativo">Funcionários</a>
     <a routerLink="/veiculos" routerLinkActive="ativo">Veículos</a>

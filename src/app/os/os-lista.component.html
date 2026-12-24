@@ -74,7 +74,7 @@
               <br /><small class="erro">Ainda não voltou</small>
             }
           </td>
-          <td>{{ o.dj_rafael ? "Rafael Justen" : "—" }}</td>
+          <td>{{ o.djs ?? "—" }}</td>
           <td class="acoes">
             <a class="botao secundario" [routerLink]="['/os', o.id]">Abrir</a>
             <a class="botao secundario" [routerLink]="['/os', o.id, 'imprimir']">Imprimir</a>

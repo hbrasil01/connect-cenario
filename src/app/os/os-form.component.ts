@@ -42,7 +42,7 @@ interface Equip {
 interface Item { equipamento_id: number; qtd: number; qtd_retornada: number | null; avaria: string | null }
 interface ItemVeiculo { veiculo_id: number; motorista_id: number | null }
 interface Membro { pessoa_id: number; funcao: string; valor: number | null; pago: boolean }
-interface Pessoa { id: number; nome: string; valor_padrao_centavos: number | null }
+interface Pessoa { id: number; nome: string; valor_padrao_centavos: number | null; dj: number }
 interface Veiculo { id: number; modelo: string; placa: string | null }
 
 const txt = (s: string | null) => s ?? "";
@@ -126,7 +126,7 @@ export class OsFormComponent {
         `SELECT id, categoria, nome, modelo, cor, tamanho, qtd_total FROM equipamentos
          ORDER BY categoria, nome, modelo`,
       ),
-      conn.select<Pessoa[]>("SELECT id, nome, valor_padrao_centavos FROM pessoas ORDER BY nome"),
+      conn.select<Pessoa[]>("SELECT id, nome, valor_padrao_centavos, dj FROM pessoas ORDER BY nome"),
       conn.select<Veiculo[]>("SELECT id, modelo, placa FROM veiculos ORDER BY modelo"),
     ]);
     this.equipamentos.set(equipamentos);
@@ -350,6 +350,18 @@ export class OsFormComponent {
 
   removerVeiculo(v: ItemVeiculo) {
     this.veiculosOs.set(this.veiculosOs().filter((x) => x !== v));
+  }
+
+  // DJs do cadastro de funcionários: na OS são membros da equipe com a função "DJ".
+  djs = computed(() => this.pessoas().filter((p) => p.dj));
+  membroDj(pessoaId: number) {
+    return this.equipe().find((m) => m.pessoa_id === pessoaId && m.funcao === "DJ");
+  }
+  marcarDj(p: Pessoa, toca: boolean) {
+    const outros = this.equipe().filter((m) => m.pessoa_id !== p.id);
+    const atual = this.equipe().find((m) => m.pessoa_id === p.id);
+    const valor = p.valor_padrao_centavos == null ? null : p.valor_padrao_centavos / 100;
+    this.equipe.set(toca ? [...outros, { pessoa_id: p.id, valor, pago: false, ...atual, funcao: "DJ" }] : outros);
   }
 
   adicionarMembro() {
