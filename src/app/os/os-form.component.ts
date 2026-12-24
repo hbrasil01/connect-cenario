@@ -143,14 +143,16 @@ export class OsFormComponent {
 
     const id = Number(this.rota.paramMap.get("id") ?? 0);
     if (!id) {
-      // Vindo do botão "Layouts" da lista: já começa com o local e o modelo dele.
+      // Vindo do calendário: já começa com a data. Vindo do botão "Layouts" da lista: já começa com o local e o modelo dele.
       const doLayout = this.locais().find((l) => l.id === Number(this.rota.queryParamMap.get("local")));
       this.os.set({
-        id: 0, cliente: "", contato: "", local: doLayout?.texto ?? "", data_evento: "", data_montagem: "", data_desmontagem: "",
+        id: 0, cliente: "", contato: "", local: doLayout?.texto ?? "",
+        data_evento: this.rota.queryParamMap.get("data") ?? "", data_montagem: "", data_desmontagem: "",
         hora_saida: "", hora_evento: "", status: "aberta", obs: "",
         dj_rafael: false, cache: null, cache_rafael_recebido: false,
       });
       if (doLayout) await this.usarModelo();
+      else await this.atualizarDisponibilidade();
       return;
     }
 
