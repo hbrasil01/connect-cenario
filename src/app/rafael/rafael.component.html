@@ -46,11 +46,11 @@
             <input type="checkbox" [checked]="!!s.cache_rafael_recebido" (change)="marcarRecebido(s, $any($event.target))"
               [attr.aria-label]="'Cachê recebido de ' + s.cliente" />
           </td>
-          <td class="acoes"><a class="botao secundario" [routerLink]="['/connect/os', s.id]">Abrir OS</a></td>
+          <td class="acoes"><a class="botao secundario" [routerLink]="['/os', s.id]">Abrir OS</a></td>
         </tr>
       } @empty {
         <tr>
-          <td colspan="8">Nenhum evento. Marque "Rafael toca neste evento" numa OS Connect para ela aparecer aqui.</td>
+          <td colspan="8">Nenhum evento. Marque "Rafael toca neste evento" numa OS para ela aparecer aqui.</td>
         </tr>
       }
     </tbody>

@@ -1,6 +1,6 @@
 import { Component, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { db, usuario } from "../db";
+import { db, prepararBanco, usuario } from "../db";
 import { LogoCenarioComponent } from "../logo-cenario.component";
 import { LogoConnectComponent } from "../logo-connect.component";
 import { conferirSenha, gerarHash, problemaSenha } from "../senha";
@@ -31,6 +31,7 @@ export class LoginComponent {
     this.carregando.set(true);
     this.erro.set("");
     try {
+      await prepararBanco();
       const conn = await db;
       const [{ n }] = await conn.select<{ n: number }[]>("SELECT COUNT(*) AS n FROM usuarios");
       this.primeiroAcesso.set(n === 0);
@@ -49,9 +50,10 @@ export class LoginComponent {
     }
     this.entrando.set(true);
     try {
+      await prepararBanco(); // caso a tela tenha aberto sem internet
       const conn = await db;
-      const [u] = await conn.select<{ id: number; nome: string; login: string; senha_hash: string; salt: string }[]>(
-        "SELECT id, nome, login, senha_hash, salt FROM usuarios WHERE login = $1",
+      const [u] = await conn.select<{ id: number; nome: string; login: string; senha_hash: string; salt: string; agenda_rafael: number }[]>(
+        "SELECT id, nome, login, senha_hash, salt, agenda_rafael FROM usuarios WHERE login = $1",
         [this.login.trim()],
       );
       // Mesma mensagem para login inexistente e senha errada: não revela quais logins existem.
@@ -61,7 +63,7 @@ export class LoginComponent {
         return;
       }
       localStorage.setItem(ULTIMO_LOGIN, u.login);
-      usuario.set({ id: u.id, nome: u.nome, login: u.login });
+      usuario.set({ id: u.id, nome: u.nome, login: u.login, agendaRafael: !!u.agenda_rafael });
     } catch (e) {
       this.erro.set(`Não foi possível entrar: ${e}`);
     } finally {
@@ -95,7 +97,7 @@ export class LoginComponent {
         return;
       }
       localStorage.setItem(ULTIMO_LOGIN, login);
-      usuario.set({ id: criado, nome, login });
+      usuario.set({ id: criado, nome, login, agendaRafael: false });
     } catch (e) {
       this.erro.set(`Não foi possível criar o usuário: ${e}`);
     } finally {

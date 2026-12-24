@@ -51,18 +51,6 @@ app-root { display: flex; min-height: 100vh; }
 app-logo-connect svg, app-logo-cenario svg { display: block; width: 100%; height: auto; }
 .marca-connect { display: block; color: #e4edff; margin-bottom: 0.6rem; }
 .marca-cenario { display: block; color: #ebddd7; width: 70%; }
-.grupo {
-  margin: 1rem 0 0.25rem;
-  padding: 0 1.25rem;
-  font-family: var(--titulo-sans);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: hsl(225 15% 60%);
-}
-.grupo-connect { color: var(--prata); }
-.grupo-cenario { color: var(--champagne); font-family: var(--serifa); font-size: 1rem; letter-spacing: 0.05em; text-transform: none; }
 .menu a {
   font-family: var(--titulo-sans);
   font-size: 0.95rem;
@@ -112,7 +100,7 @@ input, select {
 }
 input:hover, select:hover { border-color: var(--champagne); }
 .busca { flex: 1; max-width: 420px; }
-.filtros { display: flex; gap: 1rem; align-items: flex-end; }
+.filtros { flex-wrap: wrap; display: flex; gap: 1rem; align-items: flex-end; }
 .filtros select { min-width: 200px; }
 
 button {
@@ -366,8 +354,11 @@ app-login { flex: 1; display: flex; }
 }
 .folha-topo { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #000; padding-bottom: 3mm; margin-bottom: 3mm; }
 .folha-logo { display: flex; flex-direction: column; }
+.folha-logos { display: flex; align-items: flex-end; gap: 8mm; }
 .logo-connect { display: block; width: 62mm; }
 .logo-cenario { display: block; width: 50mm; }
+.folha-logos .logo-connect { width: 52mm; }
+.folha-logos .logo-cenario { width: 40mm; }
 .logo-sub { font-family: var(--titulo-sans); font-size: 7.5pt; letter-spacing: 0.2em; text-transform: uppercase; margin-top: 1.5mm; color: #333; }
 .folha-numero { text-align: right; }
 .folha-os-n { font-family: var(--serifa); font-size: 22pt; line-height: 1; }

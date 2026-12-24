@@ -7,7 +7,7 @@ interface Registro { id: number; quando: string; usuario: string | null; acao: s
 const NOME_TABELA: Record<string, string> = {
   os: "OS",
   equipamentos: "Equipamento",
-  pessoas: "Pessoa",
+  pessoas: "Funcionário",
   veiculos: "Veículo",
   locais: "Local",
   usuarios: "Usuário",

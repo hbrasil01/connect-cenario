@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { dataBR, db, Marca, STATUS_OS } from "../db";
+import { dataBR, db, STATUS_OS } from "../db";
 import { LogoCenarioComponent } from "../logo-cenario.component";
 import { LogoConnectComponent } from "../logo-connect.component";
 
@@ -29,7 +29,6 @@ interface Linha { categoria: string; nome: string; modelo: string | null; cor: s
 })
 export class OsImpressaoComponent {
   private rota = inject(ActivatedRoute).snapshot;
-  marca: Marca = this.rota.data["marca"];
   dataBR = dataBR;
   STATUS_OS = STATUS_OS;
 
@@ -46,6 +45,9 @@ export class OsImpressaoComponent {
     for (const i of this.itens()) m.set(i.categoria, [...(m.get(i.categoria) ?? []), i]);
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b, "pt-BR"));
   });
+  djs = computed(() =>
+    [...(this.os()?.dj_rafael ? ["Rafael Justen"] : []), ...this.equipe().filter((p) => p.funcao === "DJ").map((p) => p.nome)].join(", "),
+  );
   totalItens = computed(() => this.itens().reduce((s, i) => s + i.qtd, 0));
 
   constructor() {
@@ -55,7 +57,7 @@ export class OsImpressaoComponent {
   async carregar() {
     const id = Number(this.rota.paramMap.get("id"));
     const conn = await db;
-    const [o] = await conn.select<Cabecalho[]>("SELECT * FROM os WHERE id = $1 AND marca = $2", [id, this.marca]);
+    const [o] = await conn.select<Cabecalho[]>("SELECT * FROM os WHERE id = $1", [id]);
     if (!o) {
       this.erro.set(`OS nº ${id} não encontrada.`);
       return;

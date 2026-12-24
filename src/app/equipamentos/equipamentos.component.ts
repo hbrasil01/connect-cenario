@@ -1,12 +1,9 @@
-import { Component, computed, inject, signal } from "@angular/core";
+import { Component, computed, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import type { Conexao } from "../banco";
 import { dataBR, db, emUso, normalizar } from "../db";
 import { avisar, confirmar } from "../dialogo";
 import { agora, ITEM_LIVRE_SQL, RESERVAS_DO_ITEM_SQL } from "../regras";
-
-type Marca = "connect" | "cenario";
 
 interface Equipamento {
   id: number; // 0 = ainda não salvo
@@ -28,10 +25,6 @@ const vazio = (s: string | null) => s?.trim() || null;
   templateUrl: "./equipamentos.component.html",
 })
 export class EquipamentosComponent {
-  // Mesma tela para as duas marcas; a rota diz qual.
-  marca: Marca = inject(ActivatedRoute).snapshot.data["marca"];
-  titulo = this.marca === "connect" ? "Equipamentos Connect" : "Acervo Cenário";
-
   itens = signal<Equipamento[]>([]);
   busca = signal("");
   categoria = signal("");
@@ -57,8 +50,7 @@ export class EquipamentosComponent {
     this.itens.set(
       await conn.select<Equipamento[]>(
         `SELECT id, categoria, nome, modelo, cor, tamanho, material, qtd_total, obs
-         FROM equipamentos WHERE marca = $1 ORDER BY categoria, nome, modelo`,
-        [this.marca],
+         FROM equipamentos ORDER BY categoria, nome, modelo`,
       ),
     );
   }
@@ -118,9 +110,9 @@ export class EquipamentosComponent {
         }
       } else {
         await conn.execute(
-          `INSERT INTO equipamentos (categoria, nome, modelo, cor, tamanho, material, qtd_total, obs, marca)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-          [...campos, this.marca],
+          `INSERT INTO equipamentos (categoria, nome, modelo, cor, tamanho, material, qtd_total, obs)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          campos,
         );
       }
       this.editando.set(null);
@@ -137,7 +129,7 @@ export class EquipamentosComponent {
     const reservas = await conn.select<{ id: number; cliente: string; inicio: string; fim: string }[]>(RESERVAS_DO_ITEM_SQL, [id]);
     const curtas: string[] = [];
     for (const r of reservas) {
-      const livres = await conn.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [0, r.inicio, r.fim, this.marca, agora()]);
+      const livres = await conn.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [0, r.inicio, r.fim, agora()]);
       const reservado = totalAtual - (livres.find((l) => l.id === id)?.disponivel ?? totalAtual);
       if (reservado > novoTotal) curtas.push(`OS nº ${r.id} (${r.cliente}, ${dataBR(r.inicio)}): ${reservado} reservados`);
     }

@@ -1,12 +1,12 @@
 <section>
   <header class="topo">
-    <h1>Pessoas</h1>
-    <button type="button" (click)="novo()">+ Nova pessoa</button>
+    <h1>Funcionários</h1>
+    <button type="button" (click)="novo()">+ Novo funcionário</button>
   </header>
 
   @if (editando(); as p) {
     <form class="cartao largo" (ngSubmit)="salvar()">
-      <h2>{{ p.id ? "Editar pessoa" : "Nova pessoa" }}</h2>
+      <h2>{{ p.id ? "Editar funcionário" : "Novo funcionário" }}</h2>
       <div class="grade">
         <label>
           Nome
@@ -26,6 +26,10 @@
         <label>
           Valor padrão por evento (R$)
           <input name="valor" type="number" min="0" step="0.01" [(ngModel)]="p.valor" placeholder="150,00" />
+        </label>
+        <label class="check inteiro">
+          <input name="dj" type="checkbox" [(ngModel)]="p.dj" />
+          É DJ (aparece para escolher na OS; o Rafael Justen já aparece sempre)
         </label>
       </div>
       @if (erro()) {
@@ -49,6 +53,7 @@
         <option value="">Todos</option>
         <option value="fixo">Fixo</option>
         <option value="freelancer">Freelancer</option>
+        <option value="dj">DJ</option>
       </select>
     </label>
   </div>
@@ -68,7 +73,7 @@
         <tr>
           <td>{{ item.nome }}</td>
           <td>{{ item.telefone ?? "—" }}</td>
-          <td>{{ item.tipo === "fixo" ? "Fixo" : "Freelancer" }}</td>
+          <td>{{ item.tipo === "fixo" ? "Fixo" : "Freelancer" }}{{ item.dj ? " · DJ" : "" }}</td>
           <td class="num">{{ reais(item.valor_padrao_centavos) }}</td>
           <td class="acoes">
             <button type="button" class="secundario" (click)="editar(item)">Editar</button>
@@ -77,7 +82,7 @@
         </tr>
       } @empty {
         <tr>
-          <td colspan="5">Nenhuma pessoa {{ busca() || tipo() ? "encontrada" : "cadastrada" }}.</td>
+          <td colspan="5">Nenhum funcionário {{ busca() || tipo() ? "encontrado" : "cadastrado" }}.</td>
         </tr>
       }
     </tbody>

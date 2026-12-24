@@ -1,7 +1,7 @@
-import { Component, computed, inject, signal } from "@angular/core";
+import { Component, computed, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { ActivatedRoute, RouterLink } from "@angular/router";
-import { dataBR, db, hoje, Marca, normalizar, STATUS_OS } from "../db";
+import { RouterLink } from "@angular/router";
+import { dataBR, db, hoje, normalizar, STATUS_OS } from "../db";
 import { avisar, confirmar } from "../dialogo";
 import { conflitosDaOs } from "../regras";
 
@@ -12,7 +12,7 @@ interface OsResumo {
   data_evento: string;
   data_desmontagem: string | null;
   status: string;
-  dj_rafael: number;
+  djs: string | null;
 }
 
 @Component({
@@ -23,11 +23,9 @@ interface OsResumo {
 export class OsListaComponent {
   dataBR = dataBR;
   STATUS_OS = STATUS_OS;
-  marca: Marca = inject(ActivatedRoute).snapshot.data["marca"];
-  titulo = this.marca === "connect" ? "OS Connect" : "OS Cenário";
 
   lista = signal<OsResumo[]>([]);
-  // Locais com layout (modelo) desta empresa: atalho para abrir a OS já preenchida.
+  // Locais com layout (modelo): atalho para abrir a OS já preenchida.
   layouts = signal<{ local_id: number; nome: string; itens: number }[]>([]);
   busca = signal("");
   periodo = signal<"proximas" | "passadas" | "todas">("proximas");
@@ -60,15 +58,17 @@ export class OsListaComponent {
       await conn.select(
         `SELECT m.local_id, l.nome, COUNT(mi.equipamento_id) AS itens
          FROM modelos m JOIN locais l ON l.id = m.local_id LEFT JOIN modelo_itens mi ON mi.modelo_id = m.id
-         WHERE m.marca = $1 GROUP BY m.id ORDER BY l.nome`,
-        [this.marca],
+         GROUP BY m.local_id ORDER BY l.nome`,
       ),
     );
     this.lista.set(
       await conn.select<OsResumo[]>(
-        `SELECT id, cliente, local, data_evento, data_desmontagem, status, dj_rafael
-         FROM os WHERE marca = $1 ORDER BY data_evento DESC, id DESC`,
-        [this.marca],
+        `SELECT id, cliente, local, data_evento, data_desmontagem, status,
+                (SELECT group_concat(nome, ', ') FROM (
+                   SELECT 'Rafael Justen' AS nome WHERE os.dj_rafael = 1
+                   UNION ALL
+                   SELECT p.nome FROM os_equipe oe JOIN pessoas p ON p.id = oe.pessoa_id WHERE oe.os_id = os.id AND oe.funcao = 'DJ')) AS djs
+         FROM os ORDER BY data_evento DESC, id DESC`,
       ),
     );
   }

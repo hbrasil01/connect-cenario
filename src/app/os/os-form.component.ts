@@ -2,11 +2,11 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import type { Conexao } from "../banco";
-import { db, Marca, paraCentavos, reais } from "../db";
+import { db, paraCentavos, reais } from "../db";
 import { avisar, confirmar } from "../dialogo";
 
 class Conflito extends Error {}
-import { agora, ITEM_LIVRE_SQL, ONDE_ITENS_SQL, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
+import { agora, diaDoEvento, ITEM_LIVRE_SQL, ONDE_ITENS_SQL, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
 
 interface Ocupado { id: number; os_id: number; cliente: string }
 // id → "OS nº 12 (Ana)": onde a pessoa/veículo já está no período.
@@ -41,8 +41,8 @@ interface Equip {
 // qtd_retornada/avaria: registro do retorno (null = ainda não conferido).
 interface Item { equipamento_id: number; qtd: number; qtd_retornada: number | null; avaria: string | null }
 interface ItemVeiculo { veiculo_id: number; motorista_id: number | null }
-interface Membro { pessoa_id: number; funcao: string; valor: number | null; pago: boolean }
-interface Pessoa { id: number; nome: string; valor_padrao_centavos: number | null }
+interface Membro { pessoa_id: number; funcao: string; valor: number | null; pago: boolean; dj: boolean } // dj: fica no quadro DJs, não em Equipe
+interface Pessoa { id: number; nome: string; valor_padrao_centavos: number | null; dj: number }
 interface Veiculo { id: number; modelo: string; placa: string | null }
 
 const txt = (s: string | null) => s ?? "";
@@ -58,7 +58,6 @@ const nulo = (s: string) => s.trim() || null;
 export class OsFormComponent {
   private router = inject(Router);
   private rota = inject(ActivatedRoute).snapshot;
-  marca: Marca = this.rota.data["marca"];
   reais = reais;
 
   os = signal<Cabecalho | null>(null);
@@ -71,14 +70,15 @@ export class OsFormComponent {
   veiculos = signal<Veiculo[]>([]);
   // Sugestões do campo Local: "Nome – endereço, bairro, cidade" do cadastro de Locais (o campo continua livre).
   locais = signal<{ id: number; nome: string; texto: string }[]>([]);
-  // Modelos desta empresa por local_id: material e observações de sempre naquele lugar.
-  modelos = signal(new Map<number, { id: number; obs: string | null; itens: number }>());
+  // Modelos por local_id: material e observações de sempre naquele lugar.
+  modelos = signal(new Map<number, { local_id: number; obs: string | null; itens: number }>());
   aviso = signal("");
   tambemLayout = false; // "Salvar também como layout deste local", ao salvar a OS
   disponivel = signal(new Map<number, number>());
   ondeItens = signal(new Map<number, string>()); // em quais OS o item está no período
   private consulta = 0; // número da última conferência pedida
   pessoasOcupadas = signal(new Map<number, string>());
+  djsOcupados = signal(new Map<number, string>()); // no dia do evento
   veiculosOcupados = signal(new Map<number, string>());
   rafaelOcupado = signal(""); // "" = livre
 
@@ -125,10 +125,9 @@ export class OsFormComponent {
     const [equipamentos, pessoas, veiculos] = await Promise.all([
       conn.select<Equip[]>(
         `SELECT id, categoria, nome, modelo, cor, tamanho, qtd_total FROM equipamentos
-         WHERE marca = $1 ORDER BY categoria, nome, modelo`,
-        [this.marca],
+         ORDER BY categoria, nome, modelo`,
       ),
-      conn.select<Pessoa[]>("SELECT id, nome, valor_padrao_centavos FROM pessoas ORDER BY nome"),
+      conn.select<Pessoa[]>("SELECT id, nome, valor_padrao_centavos, dj FROM pessoas ORDER BY nome"),
       conn.select<Veiculo[]>("SELECT id, modelo, placa FROM veiculos ORDER BY modelo"),
     ]);
     this.equipamentos.set(equipamentos);
@@ -155,7 +154,7 @@ export class OsFormComponent {
       return;
     }
 
-    const [o] = await conn.select<any[]>("SELECT * FROM os WHERE id = $1 AND marca = $2", [id, this.marca]);
+    const [o] = await conn.select<any[]>("SELECT * FROM os WHERE id = $1", [id]);
     if (!o) {
       this.erro.set(`OS nº ${id} não encontrada.`);
       return;
@@ -173,6 +172,7 @@ export class OsFormComponent {
         funcao: txt(m.funcao),
         valor: m.valor_pago_centavos == null ? null : m.valor_pago_centavos / 100,
         pago: !!m.pago,
+        dj: m.funcao === "DJ",
       })),
     );
     // Por último: o formulário só aparece com tudo carregado. Salvar com as listas vazias apagaria os itens da OS.
@@ -196,25 +196,30 @@ export class OsFormComponent {
       this.disponivel.set(new Map());
       this.ondeItens.set(new Map());
       this.pessoasOcupadas.set(new Map());
+      this.djsOcupados.set(new Map());
       this.veiculosOcupados.set(new Map());
       this.rafaelOcupado.set("");
       return;
     }
     const { inicio, fim } = periodoOs(o);
     const p = [o.id, inicio, fim];
+    const dia = diaDoEvento(o.data_evento);
+    const pDj = [o.id, dia.inicio, dia.fim];
     const hora = agora();
     const c = conn ?? (await db);
-    const itens = await c.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [...p, this.marca, hora]);
+    const itens = await c.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [...p, hora]);
     const onde = await c.select<Ocupado[]>(ONDE_ITENS_SQL, [...p, hora]);
     const pessoas = await c.select<Ocupado[]>(PESSOAS_OCUPADAS_SQL, p);
+    const djs = await c.select<Ocupado[]>(PESSOAS_OCUPADAS_SQL, pDj);
     const veiculos = await c.select<Ocupado[]>(VEICULOS_OCUPADOS_SQL, p);
-    const rafael = await c.select<{ os_id: number; cliente: string }[]>(RAFAEL_OCUPADO_SQL, p);
+    const rafael = await c.select<{ os_id: number; cliente: string }[]>(RAFAEL_OCUPADO_SQL, pDj);
     if (consulta !== this.consulta) return; // a data mudou enquanto consultava: vale só a resposta mais nova
     this.disponivel.set(new Map(itens.map((l) => [l.id, l.disponivel])));
     const lugares = new Map<number, string>();
     for (const l of onde) lugares.set(l.id, [lugares.get(l.id), `OS nº ${l.os_id} (${l.cliente})`].filter(Boolean).join(", "));
     this.ondeItens.set(lugares);
     this.pessoasOcupadas.set(ondeEsta(pessoas));
+    this.djsOcupados.set(ondeEsta(djs));
     this.veiculosOcupados.set(ondeEsta(veiculos));
     this.rafaelOcupado.set(rafael.map((r) => `OS nº ${r.os_id} (${r.cliente})`).join(", "));
   }
@@ -240,11 +245,11 @@ export class OsFormComponent {
   // ===== Modelos por local =====
 
   async carregarModelos(conn: Conexao) {
-    const ms = await conn.select<{ id: number; local_id: number; obs: string | null; itens: number }[]>(
-      `SELECT m.id, m.local_id, m.obs, COUNT(mi.equipamento_id) AS itens
+    const ms = await conn.select<{ local_id: number; obs: string | null; itens: number }[]>(
+      `SELECT m.local_id, COUNT(DISTINCT mi.equipamento_id) AS itens,
+              (SELECT group_concat(obs, char(10)) FROM modelos WHERE local_id = m.local_id) AS obs
        FROM modelos m LEFT JOIN modelo_itens mi ON mi.modelo_id = m.id
-       WHERE m.marca = $1 GROUP BY m.id`,
-      [this.marca],
+       GROUP BY m.local_id`,
     );
     this.modelos.set(new Map(ms.map((m) => [m.local_id, m])));
   }
@@ -261,14 +266,16 @@ export class OsFormComponent {
     return l ? this.modelos().get(l.id) : undefined;
   }
 
+  // Layouts antigos eram um por empresa: os dois do mesmo local entram juntos.
   async usarModelo() {
     const m = this.modeloDoLocal();
     if (!m) return;
     if (this.itens().length && !(await confirmar("Substituir o material desta OS pelo material do layout?", "Substituir"))) return;
     const conn = await db;
     const itens = await conn.select<{ equipamento_id: number; qtd: number }[]>(
-      "SELECT equipamento_id, qtd FROM modelo_itens WHERE modelo_id = $1",
-      [m.id],
+      `SELECT mi.equipamento_id, MAX(mi.qtd) AS qtd FROM modelo_itens mi JOIN modelos m ON m.id = mi.modelo_id
+       WHERE m.local_id = $1 GROUP BY mi.equipamento_id`,
+      [m.local_id],
     );
     this.itens.set(itens.map((i) => ({ ...i, qtd_retornada: null, avaria: null })));
     const o = this.os()!;
@@ -290,14 +297,13 @@ export class OsFormComponent {
       this.erro.set("Corrija as quantidades do material antes de salvar como layout.");
       return;
     }
-    const empresa = this.marca === "connect" ? "Connect" : "Cenário";
     const acao = this.modeloDoLocal() ? "Substituir o layout" : "Criar o layout";
-    if (!(await confirmar(`${acao} de ${local.nome} (${empresa}) com o material e as observações desta OS?`, "Salvar layout"))) return;
+    if (!(await confirmar(`${acao} de ${local.nome} com o material e as observações desta OS?`, "Salvar layout"))) return;
     try {
       const conn = await db;
       await conn.transacao((tx) => this.gravarLayout(tx, local.id, o));
       await this.carregarModelos(conn);
-      this.aviso.set(`Layout de ${local.nome} (${empresa}) salvo com ${this.itens().length} itens.`);
+      this.aviso.set(`Layout de ${local.nome} salvo com ${this.itens().length} itens.`);
     } catch (e) {
       this.erro.set(`Erro ao salvar o layout: ${e}`);
     }
@@ -305,13 +311,17 @@ export class OsFormComponent {
 
   // Layout do local = material e observações desta OS (substitui o anterior). Chamar dentro de uma transação.
   private async gravarLayout(tx: Conexao, localId: number, o: Cabecalho) {
-    const [m] = await tx.select<{ id: number }[]>("SELECT id FROM modelos WHERE marca = $1 AND local_id = $2", [this.marca, localId]);
+    const [m, ...antigos] = await tx.select<{ id: number }[]>("SELECT id FROM modelos WHERE local_id = $1 ORDER BY id", [localId]);
+    for (const a of antigos) {
+      await tx.execute("DELETE FROM modelo_itens WHERE modelo_id = $1", [a.id]);
+      await tx.execute("DELETE FROM modelos WHERE id = $1", [a.id]);
+    }
     let id = m?.id;
     if (id) {
       await tx.execute("UPDATE modelos SET obs = $1, atualizado_em = CURRENT_TIMESTAMP WHERE id = $2", [nulo(o.obs), id]);
       await tx.execute("DELETE FROM modelo_itens WHERE modelo_id = $1", [id]);
     } else {
-      id = (await tx.execute("INSERT INTO modelos (marca, local_id, obs) VALUES ($1, $2, $3)", [this.marca, localId, nulo(o.obs)])).lastInsertId;
+      id = (await tx.execute("INSERT INTO modelos (marca, local_id, obs) VALUES ('connect', $1, $2)", [localId, nulo(o.obs)])).lastInsertId;
     }
     for (const i of this.itens()) {
       await tx.execute("INSERT INTO modelo_itens (modelo_id, equipamento_id, qtd) VALUES ($1, $2, $3)", [id, i.equipamento_id, Number(i.qtd)]);
@@ -349,13 +359,43 @@ export class OsFormComponent {
     this.veiculosOs.set(this.veiculosOs().filter((x) => x !== v));
   }
 
+  // DJs do cadastro de funcionários: na OS são membros da equipe com a função "DJ".
+  djs = computed(() => this.pessoas().filter((p) => p.dj));
+  djsNaOs() {
+    return this.equipe().filter((m) => m.dj);
+  }
+  semDjs() {
+    return this.equipe().filter((m) => !m.dj);
+  }
+  // O Rafael não é do cadastro: tem cachê e agenda próprios na OS.
+  readonly RAFAEL = -1;
+  novoDj = 0;
+  adicionarDj() {
+    const id = this.novoDj;
+    if (!id) return;
+    this.novoDj = 0;
+    if (id === this.RAFAEL) {
+      this.os.set({ ...this.os()!, dj_rafael: true });
+      return;
+    }
+    const atual = this.equipe().find((m) => m.pessoa_id === id); // já estava na equipe com outra função
+    const padrao = this.pessoaPorId().get(id)?.valor_padrao_centavos;
+    this.equipe.set([
+      ...this.equipe().filter((m) => m !== atual),
+      { pessoa_id: id, valor: padrao == null ? null : padrao / 100, pago: false, ...atual, funcao: "DJ", dj: true },
+    ]);
+  }
+  removerRafael() {
+    this.os.set({ ...this.os()!, dj_rafael: false, cache: null, cache_rafael_recebido: false });
+  }
+
   adicionarMembro() {
     const { pessoa_id, funcao } = this.novoMembro;
     if (!pessoa_id || this.equipe().some((m) => m.pessoa_id === pessoa_id)) return;
     const padrao = this.pessoaPorId().get(pessoa_id)?.valor_padrao_centavos;
     this.equipe.set([
       ...this.equipe(),
-      { pessoa_id, funcao: funcao.trim(), valor: padrao == null ? null : padrao / 100, pago: false },
+      { pessoa_id, funcao: funcao.trim(), valor: padrao == null ? null : padrao / 100, pago: false, dj: funcao.trim() === "DJ" },
     ]);
     this.novoMembro = { pessoa_id: 0, funcao: "" };
   }
@@ -415,7 +455,7 @@ export class OsFormComponent {
         if (this.tambemLayout && local && this.itens().length) await this.gravarLayout(tx, local.id, o);
         return id;
       });
-      this.router.navigate(imprimir ? ["/", this.marca, "os", id, "imprimir"] : ["/", this.marca, "os"]);
+      this.router.navigate(imprimir ? ["/os", id, "imprimir"] : ["/os"]);
     } catch (e) {
       this.erro.set(e instanceof Conflito ? e.message : `Erro ao salvar: ${e}`);
     } finally {
@@ -432,7 +472,7 @@ export class OsFormComponent {
       ...this.itens()
         .filter((i) => Number(i.qtd) > this.livre(i.equipamento_id))
         .map((i) => `${this.descricao(this.equipPorId().get(i.equipamento_id))}: pedido ${i.qtd}, livre ${this.livre(i.equipamento_id)}${this.ondeItens().has(i.equipamento_id) ? ` — está em ${this.ondeItens().get(i.equipamento_id)}` : ""}`),
-      ...(this.marca === "connect" && o.dj_rafael && this.rafaelOcupado()
+      ...(o.dj_rafael && this.rafaelOcupado()
         ? [`DJ Rafael Justen já toca em ${this.rafaelOcupado()}`]
         : []),
       ...this.veiculosOs().flatMap((v) => [
@@ -444,13 +484,14 @@ export class OsFormComponent {
           : []),
       ]),
       ...this.equipe()
-        .filter((m) => this.pessoasOcupadas().has(m.pessoa_id))
-        .map((m) => `${nome(m.pessoa_id)} já está em ${this.pessoasOcupadas().get(m.pessoa_id)}`),
+        .map((m) => ({ id: m.pessoa_id, onde: (m.dj ? this.djsOcupados() : this.pessoasOcupadas()).get(m.pessoa_id) }))
+        .filter((m) => m.onde)
+        .map((m) => `${nome(m.id)} já está em ${m.onde}`),
     ];
   }
 
   private async gravar(conn: Conexao, o: Cabecalho): Promise<number> {
-    const rafael = this.marca === "connect" && o.dj_rafael;
+    const rafael = o.dj_rafael;
     const cab = [
       o.cliente.trim(), nulo(o.contato), nulo(o.local), o.data_evento, nulo(o.data_montagem), nulo(o.data_desmontagem),
       nulo(o.hora_saida), nulo(o.hora_evento), o.status, nulo(o.obs),
@@ -468,9 +509,9 @@ export class OsFormComponent {
     } else {
       const r = await conn.execute(
         `INSERT INTO os (cliente, contato, local, data_evento, data_montagem, data_desmontagem, hora_saida, hora_evento,
-         status, obs, dj_rafael, cache_rafael_centavos, cache_rafael_recebido, marca)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
-        [...cab, this.marca],
+         status, obs, dj_rafael, cache_rafael_centavos, cache_rafael_recebido)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        cab,
       );
       id = r.lastInsertId;
     }
