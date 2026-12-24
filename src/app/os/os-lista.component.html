@@ -1,13 +1,13 @@
 <section>
   <header class="topo">
-    <h1>{{ titulo }}</h1>
+    <h1>Ordens de serviço</h1>
     <div class="acoes">
       <details class="layouts">
         <summary class="botao secundario">Layouts ({{ layouts().length }})</summary>
         <div class="layouts-lista">
-          @for (l of layouts(); track l.local_id) {
-            <a [routerLink]="['/', marca, 'os', 'nova']" [queryParams]="{ local: l.local_id }">
-              {{ l.nome }} <small>{{ l.itens }} itens</small>
+          @for (l of layouts(); track l.id) {
+            <a [routerLink]="['/os/nova']" [queryParams]="{ local: l.local_id, marca: l.marca }">
+              {{ l.nome }} <small>{{ EMPRESA[l.marca] }} · {{ l.itens }} itens</small>
             </a>
           } @empty {
             <p class="aviso">
@@ -16,7 +16,7 @@
           }
         </div>
       </details>
-      <a class="botao" [routerLink]="['/', marca, 'os', 'nova']">+ Nova OS</a>
+      <a class="botao" [routerLink]="['/os/nova']">+ Nova OS</a>
     </div>
   </header>
 
@@ -24,6 +24,14 @@
     <label class="busca">
       Buscar
       <input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Nº, cliente ou local" />
+    </label>
+    <label>
+      Empresa
+      <select [ngModel]="empresa()" (ngModelChange)="empresa.set($event)">
+        <option value="">Todas</option>
+        <option value="connect">Connect</option>
+        <option value="cenario">Cenário</option>
+      </select>
     </label>
     <label>
       Período
@@ -49,12 +57,10 @@
       <tr>
         <th class="num">Nº</th>
         <th>Data</th>
+        <th>Empresa</th>
         <th>Cliente</th>
         <th>Local</th>
         <th>Status</th>
-        @if (marca === "connect") {
-          <th>DJ</th>
-        }
         <th><span class="sr-only">Ações</span></th>
       </tr>
     </thead>
@@ -63,6 +69,12 @@
         <tr>
           <td class="num">{{ o.id }}</td>
           <td>{{ dataBR(o.data_evento) }}</td>
+          <td>
+            {{ nomeEmpresas(empresas(o)) }}
+            @if (o.dj_rafael) {
+              <br /><small>DJ Rafael</small>
+            }
+          </td>
           <td>{{ o.cliente }}</td>
           <td>{{ o.local ?? "—" }}</td>
           <td>
@@ -76,18 +88,15 @@
               <br /><small class="erro">Ainda não voltou</small>
             }
           </td>
-          @if (marca === "connect") {
-            <td>{{ o.dj_rafael ? "Rafael Justen" : "—" }}</td>
-          }
           <td class="acoes">
-            <a class="botao secundario" [routerLink]="['/', marca, 'os', o.id]">Abrir</a>
-            <a class="botao secundario" [routerLink]="['/', marca, 'os', o.id, 'imprimir']">Imprimir</a>
+            <a class="botao secundario" [routerLink]="['/os', o.id]">Abrir</a>
+            <a class="botao secundario" [routerLink]="['/os', o.id, 'imprimir']">Imprimir</a>
             <button type="button" class="perigo" (click)="excluir(o)">Excluir</button>
           </td>
         </tr>
       } @empty {
         <tr>
-          <td [attr.colspan]="marca === 'connect' ? 7 : 6">Nenhuma OS encontrada.</td>
+          <td colspan="7">Nenhuma OS encontrada.</td>
         </tr>
       }
     </tbody>

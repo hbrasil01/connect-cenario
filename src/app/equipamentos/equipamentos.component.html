@@ -1,6 +1,6 @@
 <section>
   <header class="topo">
-    <h1>{{ titulo }}</h1>
+    <h1>Acervo</h1>
     <button type="button" (click)="novo()">+ Novo item</button>
   </header>
 
@@ -8,6 +8,14 @@
     <form class="cartao largo" (ngSubmit)="salvar()">
       <h2>{{ e.id ? "Editar item" : "Novo item" }}</h2>
       <div class="grade">
+        <label>
+          Empresa
+          <select name="marca" [(ngModel)]="e.marca" required>
+            <option value="" disabled>Selecione…</option>
+            <option value="connect">Connect</option>
+            <option value="cenario">Cenário</option>
+          </select>
+        </label>
         <label>
           Categoria
           <input name="categoria" [(ngModel)]="e.categoria" list="lista-categorias" placeholder="Ex.: Som, Lustre, Cortina" required />
@@ -62,6 +70,14 @@
       <input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Nome, modelo, cor, material" />
     </label>
     <label>
+      Empresa
+      <select [ngModel]="empresa()" (ngModelChange)="empresa.set($event)">
+        <option value="">Todas</option>
+        <option value="connect">Connect</option>
+        <option value="cenario">Cenário</option>
+      </select>
+    </label>
+    <label>
       Categoria
       <select [ngModel]="categoria()" (ngModelChange)="categoria.set($event)">
         <option value="">Todas</option>
@@ -75,6 +91,7 @@
   <table>
     <thead>
       <tr>
+        <th>Empresa</th>
         <th>Categoria</th>
         <th>Nome</th>
         <th>Modelo</th>
@@ -88,6 +105,7 @@
     <tbody>
       @for (item of filtrados(); track item.id) {
         <tr>
+          <td>{{ EMPRESA[item.marca] }}</td>
           <td>{{ item.categoria }}</td>
           <td>{{ item.nome }}</td>
           <td>{{ item.modelo ?? "—" }}</td>
@@ -102,7 +120,7 @@
         </tr>
       } @empty {
         <tr>
-          <td colspan="8">Nenhum item {{ busca() || categoria() ? "encontrado" : "cadastrado" }}.</td>
+          <td colspan="9">Nenhum item {{ busca() || categoria() || empresa() ? "encontrado" : "cadastrado" }}.</td>
         </tr>
       }
     </tbody>

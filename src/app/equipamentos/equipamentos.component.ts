@@ -1,15 +1,13 @@
-import { Component, computed, inject, signal } from "@angular/core";
+import { Component, computed, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
 import type { Conexao } from "../banco";
 import { dataBR, db, emUso, normalizar } from "../db";
 import { avisar, confirmar } from "../dialogo";
-import { agora, ITEM_LIVRE_SQL, RESERVAS_DO_ITEM_SQL } from "../regras";
-
-type Marca = "connect" | "cenario";
+import { agora, EMPRESA, ITEM_LIVRE_SQL, Marca, RESERVAS_DO_ITEM_SQL } from "../regras";
 
 interface Equipamento {
   id: number; // 0 = ainda não salvo
+  marca: Marca | "";
   categoria: string;
   nome: string;
   modelo: string | null;
@@ -28,12 +26,11 @@ const vazio = (s: string | null) => s?.trim() || null;
   templateUrl: "./equipamentos.component.html",
 })
 export class EquipamentosComponent {
-  // Mesma tela para as duas marcas; a rota diz qual.
-  marca: Marca = inject(ActivatedRoute).snapshot.data["marca"];
-  titulo = this.marca === "connect" ? "Equipamentos Connect" : "Acervo Cenário";
+  EMPRESA: Record<string, string> = EMPRESA;
 
   itens = signal<Equipamento[]>([]);
   busca = signal("");
+  empresa = signal<Marca | "">("");
   categoria = signal("");
   categorias = computed(() => [...new Set(this.itens().map((i) => i.categoria))].sort());
   filtrados = computed(() => {
@@ -41,6 +38,7 @@ export class EquipamentosComponent {
     const cat = this.categoria();
     return this.itens().filter(
       (i) =>
+        (!this.empresa() || i.marca === this.empresa()) &&
         (!cat || i.categoria === cat) &&
         normalizar([i.categoria, i.nome, i.modelo, i.cor, i.tamanho, i.material].join(" ")).includes(b),
     );
@@ -56,9 +54,8 @@ export class EquipamentosComponent {
     const conn = await db;
     this.itens.set(
       await conn.select<Equipamento[]>(
-        `SELECT id, categoria, nome, modelo, cor, tamanho, material, qtd_total, obs
-         FROM equipamentos WHERE marca = $1 ORDER BY categoria, nome, modelo`,
-        [this.marca],
+        `SELECT id, marca, categoria, nome, modelo, cor, tamanho, material, qtd_total, obs
+         FROM equipamentos ORDER BY categoria, nome, modelo`,
       ),
     );
   }
@@ -67,6 +64,7 @@ export class EquipamentosComponent {
     this.erro.set("");
     this.editando.set({
       id: 0,
+      marca: this.empresa(),
       categoria: this.categoria(),
       nome: "",
       modelo: "",
@@ -88,6 +86,10 @@ export class EquipamentosComponent {
     const categoria = e.categoria.trim();
     const nome = e.nome.trim();
     const qtd = Number(e.qtd_total);
+    if (!e.marca) {
+      this.erro.set("Escolha a empresa dona do item.");
+      return;
+    }
     if (!categoria || !nome) {
       this.erro.set("Informe categoria e nome.");
       return;
@@ -96,7 +98,7 @@ export class EquipamentosComponent {
       this.erro.set("Quantidade deve ser um número inteiro, zero ou maior.");
       return;
     }
-    const campos = [categoria, nome, vazio(e.modelo), vazio(e.cor), vazio(e.tamanho), vazio(e.material), qtd, vazio(e.obs)];
+    const campos = [categoria, nome, vazio(e.modelo), vazio(e.cor), vazio(e.tamanho), vazio(e.material), qtd, vazio(e.obs), e.marca];
     try {
       const conn = await db;
       if (e.id) {
@@ -106,7 +108,7 @@ export class EquipamentosComponent {
           if (!curtas.length) {
             await tx.execute(
               `UPDATE equipamentos SET categoria = $1, nome = $2, modelo = $3, cor = $4, tamanho = $5,
-               material = $6, qtd_total = $7, obs = $8 WHERE id = $9`,
+               material = $6, qtd_total = $7, obs = $8, marca = $9 WHERE id = $10`,
               [...campos, e.id],
             );
           }
@@ -120,7 +122,7 @@ export class EquipamentosComponent {
         await conn.execute(
           `INSERT INTO equipamentos (categoria, nome, modelo, cor, tamanho, material, qtd_total, obs, marca)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-          [...campos, this.marca],
+          campos,
         );
       }
       this.editando.set(null);
@@ -137,7 +139,7 @@ export class EquipamentosComponent {
     const reservas = await conn.select<{ id: number; cliente: string; inicio: string; fim: string }[]>(RESERVAS_DO_ITEM_SQL, [id]);
     const curtas: string[] = [];
     for (const r of reservas) {
-      const livres = await conn.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [0, r.inicio, r.fim, this.marca, agora()]);
+      const livres = await conn.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [0, r.inicio, r.fim, agora()]);
       const reservado = totalAtual - (livres.find((l) => l.id === id)?.disponivel ?? totalAtual);
       if (reservado > novoTotal) curtas.push(`OS nº ${r.id} (${r.cliente}, ${dataBR(r.inicio)}): ${reservado} reservados`);
     }

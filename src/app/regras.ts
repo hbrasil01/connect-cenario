@@ -3,6 +3,17 @@
 // Sem imports de valor: o teste (tests/regras.test.ts) carrega este arquivo direto no Node.
 import type { Conexao } from "./banco";
 
+export type Marca = "connect" | "cenario";
+export const EMPRESA: Record<Marca, string> = { connect: "Connect", cenario: "Cenário" };
+
+/** De quem é a OS: decidido pelo material que vai nela (e pelo DJ Rafael, que é da Connect). Vazio = ainda sem material. */
+export function empresasDaOs(marcasDosItens: Iterable<string>, rafael: unknown): Marca[] {
+  const m = new Set(marcasDosItens);
+  if (rafael) m.add("connect");
+  return (["connect", "cenario"] as const).filter((x) => m.has(x));
+}
+export const nomeEmpresas = (e: Marca[]) => e.map((m) => EMPRESA[m]).join(" + ") || "Sem material";
+
 // Período de uma OS, em texto AAAA-MM-DDTHH:MM (compara em ordem alfabética = cronológica):
 // do dia da montagem (hora de saída do galpão, ou 00:00) até 23:59 do dia da desmontagem.
 // Sem hora de retorno de propósito: imprevistos acontecem; segura o dia inteiro. Vazias = o próprio dia do evento.
@@ -22,15 +33,14 @@ const seguraItem = (o: string, agora: string) =>
 /** Hora local em AAAA-MM-DDTHH:MM, o mesmo formato dos períodos. */
 export const agora = () => new Date().toLocaleString("sv-SE").slice(0, 16).replace(" ", "T");
 
-/** Quanto de cada item da marca ($4) está livre no período. $5 = agora. */
+/** Quanto de cada item do acervo está livre no período. $4 = agora. */
 export const ITEM_LIVRE_SQL = `
 SELECT e.id,
        e.qtd_total - COALESCE((
          SELECT SUM(oi.qtd) FROM os_itens oi JOIN os o ON o.id = oi.os_id
-         WHERE oi.equipamento_id = e.id AND ${seguraItem("o", "$5")}
+         WHERE oi.equipamento_id = e.id AND ${seguraItem("o", "$4")}
        ), 0) AS disponivel
-FROM equipamentos e
-WHERE e.marca = $4`;
+FROM equipamentos e`;
 
 /** Em quais OS está cada item no período. $4 = agora. */
 export const ONDE_ITENS_SQL = `
@@ -83,7 +93,7 @@ export async function conflitosDaOs(tx: Pick<Conexao, "select">, id: number, hor
   const em = (l: { os_id: number; cliente: string }) => `OS nº ${l.os_id} (${l.cliente})`;
   const conflitos: string[] = [];
 
-  const livres = new Map((await tx.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [...p, o.marca, hora])).map((l) => [l.id, l.disponivel]));
+  const livres = new Map((await tx.select<{ id: number; disponivel: number }[]>(ITEM_LIVRE_SQL, [...p, hora])).map((l) => [l.id, l.disponivel]));
   const onde = await tx.select<Ocupado[]>(ONDE_ITENS_SQL, [...p, hora]);
   const itens = await tx.select<{ id: number; nome: string; modelo: string | null; qtd: number }[]>(
     "SELECT e.id, e.nome, e.modelo, oi.qtd FROM os_itens oi JOIN equipamentos e ON e.id = oi.equipamento_id WHERE oi.os_id = $1", [id]);

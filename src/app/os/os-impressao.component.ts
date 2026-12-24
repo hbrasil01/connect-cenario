@@ -1,9 +1,10 @@
 import { Component, computed, inject, signal } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { dataBR, db, Marca, STATUS_OS } from "../db";
+import { dataBR, db, STATUS_OS } from "../db";
 import { LogoCenarioComponent } from "../logo-cenario.component";
 import { LogoConnectComponent } from "../logo-connect.component";
+import { EMPRESA, empresasDaOs, Marca } from "../regras";
 
 interface Cabecalho {
   id: number;
@@ -19,7 +20,7 @@ interface Cabecalho {
   obs: string | null;
   dj_rafael: number;
 }
-interface Linha { categoria: string; nome: string; modelo: string | null; cor: string | null; tamanho: string | null; qtd: number }
+interface Linha { marca: Marca; categoria: string; nome: string; modelo: string | null; cor: string | null; tamanho: string | null; qtd: number }
 
 // Folha A4 que vai para a equipe: sem valores de pagamento (a folha passa de mão em mão).
 @Component({
@@ -29,7 +30,6 @@ interface Linha { categoria: string; nome: string; modelo: string | null; cor: s
 })
 export class OsImpressaoComponent {
   private rota = inject(ActivatedRoute).snapshot;
-  marca: Marca = this.rota.data["marca"];
   dataBR = dataBR;
   STATUS_OS = STATUS_OS;
 
@@ -40,11 +40,19 @@ export class OsImpressaoComponent {
   erro = signal("");
   impressoEm = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
-  // Material agrupado por categoria, na ordem alfabética: facilita separar no galpão.
+  empresas = computed(() => empresasDaOs(this.itens().map((i) => i.marca), this.os()?.dj_rafael));
+  // Logos no topo: das empresas da OS; sem material ainda, as duas.
+  logo = (m: Marca) => !this.empresas().length || this.empresas().includes(m);
+
+  // Material agrupado por categoria, na ordem alfabética: facilita separar no galpão. Com as duas empresas, uma depois da outra.
   grupos = computed(() => {
     const m = new Map<string, Linha[]>();
-    for (const i of this.itens()) m.set(i.categoria, [...(m.get(i.categoria) ?? []), i]);
-    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b, "pt-BR"));
+    const duas = this.empresas().length > 1;
+    for (const i of this.itens()) {
+      const grupo = duas ? `${EMPRESA[i.marca]} · ${i.categoria}` : i.categoria;
+      m.set(grupo, [...(m.get(grupo) ?? []), i]);
+    }
+    return [...m.entries()].sort(([a, [x]], [b, [y]]) => y.marca.localeCompare(x.marca) || a.localeCompare(b, "pt-BR"));
   });
   totalItens = computed(() => this.itens().reduce((s, i) => s + i.qtd, 0));
 
@@ -55,14 +63,14 @@ export class OsImpressaoComponent {
   async carregar() {
     const id = Number(this.rota.paramMap.get("id"));
     const conn = await db;
-    const [o] = await conn.select<Cabecalho[]>("SELECT * FROM os WHERE id = $1 AND marca = $2", [id, this.marca]);
+    const [o] = await conn.select<Cabecalho[]>("SELECT * FROM os WHERE id = $1", [id]);
     if (!o) {
       this.erro.set(`OS nº ${id} não encontrada.`);
       return;
     }
     this.itens.set(
       await conn.select<Linha[]>(
-        `SELECT e.categoria, e.nome, e.modelo, e.cor, e.tamanho, oi.qtd
+        `SELECT e.marca, e.categoria, e.nome, e.modelo, e.cor, e.tamanho, oi.qtd
          FROM os_itens oi JOIN equipamentos e ON e.id = oi.equipamento_id
          WHERE oi.os_id = $1 ORDER BY e.categoria, e.nome, e.modelo`,
         [id],

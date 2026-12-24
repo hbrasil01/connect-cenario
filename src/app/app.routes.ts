@@ -10,24 +10,16 @@ import { PessoasComponent } from "./pessoas/pessoas.component";
 import { RafaelComponent } from "./rafael/rafael.component";
 import { VeiculosComponent } from "./veiculos/veiculos.component";
 
-const connect = { marca: "connect" };
-const cenario = { marca: "cenario" };
-
+// Um acervo e uma lista de OS para as duas empresas; a OS é Connect, Cenário ou as duas conforme o material.
 export const routes: Routes = [
-  { path: "", redirectTo: "connect/os", pathMatch: "full" },
+  { path: "", redirectTo: "os", pathMatch: "full" },
 
-  { path: "connect/os", component: OsListaComponent, data: connect },
-  { path: "connect/os/nova", component: OsFormComponent, data: connect },
-  { path: "connect/os/:id", component: OsFormComponent, data: connect },
-  { path: "connect/os/:id/imprimir", component: OsImpressaoComponent, data: connect },
-  { path: "connect/rafael", component: RafaelComponent },
-  { path: "connect/equipamentos", component: EquipamentosComponent, data: connect },
-
-  { path: "cenario/os", component: OsListaComponent, data: cenario },
-  { path: "cenario/os/nova", component: OsFormComponent, data: cenario },
-  { path: "cenario/os/:id", component: OsFormComponent, data: cenario },
-  { path: "cenario/os/:id/imprimir", component: OsImpressaoComponent, data: cenario },
-  { path: "cenario/acervo", component: EquipamentosComponent, data: cenario },
+  { path: "os", component: OsListaComponent },
+  { path: "os/nova", component: OsFormComponent },
+  { path: "os/:id", component: OsFormComponent },
+  { path: "os/:id/imprimir", component: OsImpressaoComponent },
+  { path: "acervo", component: EquipamentosComponent },
+  { path: "rafael", component: RafaelComponent },
 
   { path: "veiculos", component: VeiculosComponent },
   { path: "pessoas", component: PessoasComponent },

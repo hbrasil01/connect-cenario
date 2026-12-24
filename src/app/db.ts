@@ -16,8 +16,6 @@ export const db = Promise.resolve(
   vigiar(auditar(adaptar(createClient(TURSO)), () => usuario()?.nome ?? null), (ok) => semConexao.set(!ok)),
 );
 
-export type Marca = "connect" | "cenario";
-
 // Checagem explícita antes de excluir cadastro usado em OS (não dependemos de FOREIGN KEY ligada no servidor).
 export async function emUso(conn: Conexao, tabela: string, coluna: string, id: number) {
   return (await conn.select<unknown[]>(`SELECT 1 FROM ${tabela} WHERE ${coluna} = $1 LIMIT 1`, [id])).length > 0;

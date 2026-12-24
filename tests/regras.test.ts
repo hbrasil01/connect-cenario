@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import {
   conflitosDaOs,
+  empresasDaOs,
   ITEM_LIVRE_SQL,
   PESSOAS_OCUPADAS_SQL,
   periodoOs,
@@ -49,8 +50,8 @@ function banco() {
 const rodar = (db: DatabaseSync, sql: string, ...p: (string | number)[]) =>
   db.prepare(sql).all(Object.fromEntries(p.map((v, i) => [String(i + 1), v]))) as any[];
 
-const livre = (db: DatabaseSync, osId: number, ini: string, fim: string, marca: string, item: number, agora = "2026-12-01T00:00") =>
-  rodar(db, ITEM_LIVRE_SQL, osId, ini, fim, marca, agora).find((r) => r.id === item)?.disponivel;
+const livre = (db: DatabaseSync, osId: number, ini: string, fim: string, item: number, agora = "2026-12-01T00:00") =>
+  rodar(db, ITEM_LIVRE_SQL, osId, ini, fim, agora).find((r) => r.id === item)?.disponivel;
 
 const sem = { data_montagem: "", data_desmontagem: "" };
 
@@ -76,33 +77,33 @@ test("montagem na véspera ocupa o material desde a véspera; desmontagem segura
   db.exec(`INSERT INTO os (id, cliente, data_evento, data_montagem, data_desmontagem, hora_saida, marca)
            VALUES (20, 'Dani', '2026-12-26', '2026-12-25', '2026-12-27', '09:00', 'cenario');
            INSERT INTO os_itens (os_id, equipamento_id, qtd) VALUES (20, 1, 1);`);
-  assert.equal(livre(db, 0, "2026-12-25T10:00", "2026-12-25T20:00", "cenario", 1), 2, "sexta (montagem) já ocupado");
-  assert.equal(livre(db, 0, "2026-12-25T07:00", "2026-12-25T08:59", "cenario", 1), 3, "sexta antes da saída: livre");
-  assert.equal(livre(db, 0, "2026-12-27T20:00", "2026-12-27T22:00", "cenario", 1), 2, "domingo (desmontagem) ainda ocupado");
-  assert.equal(livre(db, 0, "2026-12-28T08:00", "2026-12-28T18:00", "cenario", 1), 3, "segunda: livre");
+  assert.equal(livre(db, 0, "2026-12-25T10:00", "2026-12-25T20:00", 1), 2, "sexta (montagem) já ocupado");
+  assert.equal(livre(db, 0, "2026-12-25T07:00", "2026-12-25T08:59", 1), 3, "sexta antes da saída: livre");
+  assert.equal(livre(db, 0, "2026-12-27T20:00", "2026-12-27T22:00", 1), 2, "domingo (desmontagem) ainda ocupado");
+  assert.equal(livre(db, 0, "2026-12-28T08:00", "2026-12-28T18:00", 1), 3, "segunda: livre");
 });
 
 test("estoque: não sai mais do que tem no período", () => {
   const db = banco();
-  assert.equal(livre(db, 0, "2026-12-20T10:00", "2026-12-20T23:00", "cenario", 1), 1, "3 lustres - 2 da OS 10");
-  assert.equal(livre(db, 0, "2026-12-21T02:00", "2026-12-21T05:00", "cenario", 1), 1, "domingo de madrugada: desmontagem, ainda ocupado");
-  assert.equal(livre(db, 0, "2026-12-21T14:00", "2026-12-21T23:00", "cenario", 1), 1, "domingo à tarde: ainda é o dia da desmontagem");
-  assert.equal(livre(db, 0, "2026-12-22T08:00", "2026-12-22T18:00", "cenario", 1), 3, "segunda: livre");
-  assert.equal(livre(db, 0, "2026-12-20T00:00", "2026-12-20T07:59", "cenario", 1), 3, "antes da saída das 08:00");
-  assert.equal(livre(db, 10, "2026-12-20T08:00", "2026-12-21T23:59", "cenario", 1), 3, "a OS não conta contra si mesma");
-  assert.equal(livre(db, 0, "2026-12-20T10:00", "2026-12-20T23:00", "connect", 1), undefined, "estoque da outra empresa não aparece");
+  assert.equal(livre(db, 0, "2026-12-20T10:00", "2026-12-20T23:00", 1), 1, "3 lustres - 2 da OS 10");
+  assert.equal(livre(db, 0, "2026-12-21T02:00", "2026-12-21T05:00", 1), 1, "domingo de madrugada: desmontagem, ainda ocupado");
+  assert.equal(livre(db, 0, "2026-12-21T14:00", "2026-12-21T23:00", 1), 1, "domingo à tarde: ainda é o dia da desmontagem");
+  assert.equal(livre(db, 0, "2026-12-22T08:00", "2026-12-22T18:00", 1), 3, "segunda: livre");
+  assert.equal(livre(db, 0, "2026-12-20T00:00", "2026-12-20T07:59", 1), 3, "antes da saída das 08:00");
+  assert.equal(livre(db, 10, "2026-12-20T08:00", "2026-12-21T23:59", 1), 3, "a OS não conta contra si mesma");
+  assert.equal(livre(db, 0, "2026-12-20T10:00", "2026-12-20T23:00", 2), 0, "acervo único: o item da Connect aparece junto");
 });
 
 test("gerador: um só, não aluga em dobro", () => {
   const db = banco();
-  assert.equal(livre(db, 0, "2026-12-20T18:00", "2026-12-20T23:00", "connect", 2), 0, "OS 11 já usa o único gerador");
-  assert.equal(livre(db, 0, "2026-12-22T18:00", "2026-12-22T23:00", "connect", 2), 1, "outro dia: livre");
+  assert.equal(livre(db, 0, "2026-12-20T18:00", "2026-12-20T23:00", 2), 0, "OS 11 já usa o único gerador");
+  assert.equal(livre(db, 0, "2026-12-22T18:00", "2026-12-22T23:00", 2), 1, "outro dia: livre");
 });
 
 test("OS que voltou libera tudo", () => {
   const db = banco();
   db.exec("UPDATE os SET status = 'voltou' WHERE id = 11");
-  assert.equal(livre(db, 0, "2026-12-20T18:00", "2026-12-20T23:00", "connect", 2), 1);
+  assert.equal(livre(db, 0, "2026-12-20T18:00", "2026-12-20T23:00", 2), 1);
   assert.deepEqual(rodar(db, RAFAEL_OCUPADO_SQL, 0, "2026-12-20T18:00", "2026-12-20T23:00"), []);
 });
 
@@ -135,7 +136,7 @@ test("reservas do item: lista OS não devolvidas com período", () => {
 
 test("OS vencida que não voltou segura o material até alguém marcar", () => {
   const db = banco();
-  const janeiro = ["2027-01-10T00:00", "2027-01-10T23:59", "connect", 2] as const;
+  const janeiro = ["2027-01-10T00:00", "2027-01-10T23:59", 2] as const;
   assert.equal(livre(db, 0, ...janeiro, "2026-12-20T12:00"), 1, "OS 11 ainda no prazo: outra data fica livre");
   assert.equal(livre(db, 0, ...janeiro, "2026-12-21T08:00"), 0, "OS 11 venceu e não voltou");
   assert.equal(livre(db, 11, ...janeiro, "2026-12-21T08:00"), 1, "não conta contra si mesma");
@@ -154,4 +155,12 @@ test("conflitosDaOs: aponta o que está em outra OS, e onde", async () => {
   ], "reabrir a OS 12 poria o gerador e o Rafael em dois lugares");
   db.exec("INSERT INTO os_veiculos (os_id, veiculo_id, motorista_id) VALUES (12, 1, 1)");
   assert.deepEqual((await conflitosDaOs(tx, 12, hora)).slice(1, 3), ["Hilux já está em OS nº 11 (Bia)", "João já está em OS nº 10 (Ana)"]);
+});
+
+test("a empresa da OS sai do material (e do Rafael)", () => {
+  assert.deepEqual(empresasDaOs(["connect", "connect"], 0), ["connect"]);
+  assert.deepEqual(empresasDaOs(["cenario"], 0), ["cenario"]);
+  assert.deepEqual(empresasDaOs(["cenario", "connect"], 0), ["connect", "cenario"]);
+  assert.deepEqual(empresasDaOs(["cenario"], 1), ["connect", "cenario"], "Rafael é da Connect");
+  assert.deepEqual(empresasDaOs([], 0), [], "sem material ainda");
 });

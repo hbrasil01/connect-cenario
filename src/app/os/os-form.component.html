@@ -1,12 +1,12 @@
 <section>
   @if (os(); as o) {
     <header class="topo">
-      <h1>{{ o.id ? "OS nº " + o.id : "Nova OS" }} <small class="sub">{{ marca === "connect" ? "Connect" : "Cenário" }}</small></h1>
+      <h1>{{ o.id ? "OS nº " + o.id : "Nova OS" }} <small class="sub">{{ nomeEmpresas() }}</small></h1>
       <div class="acoes">
         @if (o.id) {
-          <a class="botao secundario" [routerLink]="['/', marca, 'os', o.id, 'imprimir']">Imprimir OS</a>
+          <a class="botao secundario" [routerLink]="['/os', o.id, 'imprimir']">Imprimir OS</a>
         }
-        <a class="botao secundario" [routerLink]="['/', marca, 'os']">Voltar</a>
+        <a class="botao secundario" [routerLink]="['/os']">Voltar</a>
       </div>
     </header>
 
@@ -27,14 +27,16 @@
           </datalist>
           @if (localDaOs(); as l) {
             <div class="inteiro modelo-barra">
-              @if (modeloDoLocal(); as m) {
-                <span><strong>{{ l.nome }}</strong> tem layout ({{ m.itens }} itens).</span>
-                <button type="button" class="secundario" (click)="usarModelo()">Usar layout</button>
+              @if (modelosDoLocal().length) {
+                <span><strong>{{ l.nome }}</strong> tem layout.</span>
               } @else {
                 <span class="aviso">{{ l.nome }} ainda não tem layout.</span>
               }
+              @for (m of modelosDoLocal(); track m.id) {
+                <button type="button" class="secundario" (click)="usarModelo(m)">Usar layout {{ EMPRESA[m.marca] }} ({{ m.itens }} itens)</button>
+              }
               <button type="button" class="secundario" (click)="salvarComoModelo()">
-                {{ modeloDoLocal() ? "Atualizar layout com esta OS" : "Salvar como layout deste local" }}
+                {{ modelosDoLocal().length ? "Atualizar layout com esta OS" : "Salvar como layout deste local" }}
               </button>
             </div>
           }
@@ -66,27 +68,25 @@
         </div>
       </div>
 
-      @if (marca === "connect") {
-        <div class="cartao largo destaque-rafael">
-          <h2>DJ Rafael Justen</h2>
-          <label class="check">
-            <input name="dj_rafael" type="checkbox" [(ngModel)]="o.dj_rafael" />
-            Rafael toca neste evento
-          </label>
-          @if (rafaelOcupado()) {
-            <p class="erro" role="alert">Rafael já toca neste período: {{ rafaelOcupado() }}.</p>
-          }
-          @if (o.dj_rafael) {
-            <div class="grade">
-              <label>Cachê (R$) <input name="cache" type="number" min="0" step="0.01" [(ngModel)]="o.cache" /></label>
-              <label class="check">
-                <input name="cache_recebido" type="checkbox" [(ngModel)]="o.cache_rafael_recebido" />
-                Cachê recebido
-              </label>
-            </div>
-          }
-        </div>
-      }
+      <div class="cartao largo destaque-rafael">
+        <h2>DJ Rafael Justen</h2>
+        <label class="check">
+          <input name="dj_rafael" type="checkbox" [(ngModel)]="o.dj_rafael" />
+          Rafael toca neste evento
+        </label>
+        @if (rafaelOcupado()) {
+          <p class="erro" role="alert">Rafael já toca neste período: {{ rafaelOcupado() }}.</p>
+        }
+        @if (o.dj_rafael) {
+          <div class="grade">
+            <label>Cachê (R$) <input name="cache" type="number" min="0" step="0.01" [(ngModel)]="o.cache" /></label>
+            <label class="check">
+              <input name="cache_recebido" type="checkbox" [(ngModel)]="o.cache_rafael_recebido" />
+              Cachê recebido
+            </label>
+          </div>
+        }
+      </div>
 
       <div class="cartao largo">
         <h2>Material</h2>
@@ -94,14 +94,26 @@
           <p class="aviso">Escolha a data do evento para ver o que está livre e adicionar material.</p>
         }
         <div class="linha-add">
+          <label>
+            Empresa
+            <select name="filtro_empresa" [ngModel]="filtroEmpresa()" (ngModelChange)="filtroEmpresa.set($event); novoItem.equipamento_id = 0">
+              <option value="">Todas</option>
+              <option value="connect">Connect</option>
+              <option value="cenario">Cenário</option>
+            </select>
+          </label>
           <label class="cresce">
             Item
             <select name="novo_equip" [(ngModel)]="novoItem.equipamento_id">
               <option [ngValue]="0">Selecione…</option>
-              @for (e of equipamentos(); track e.id) {
-                <option [ngValue]="e.id" [disabled]="!o.data_evento || restante(e.id) <= 0">
-                  {{ descricao(e) }}{{ situacao(e.id) }}
-                </option>
+              @for (g of grupos(); track g.marca) {
+                <optgroup [label]="EMPRESA[g.marca]">
+                  @for (e of g.itens; track e.id) {
+                    <option [ngValue]="e.id" [disabled]="!o.data_evento || restante(e.id) <= 0">
+                      {{ descricao(e) }}{{ situacao(e.id) }}
+                    </option>
+                  }
+                </optgroup>
               }
             </select>
           </label>
@@ -135,6 +147,9 @@
               <tr [class.falta]="(o.data_evento && o.status !== 'voltou' && i.qtd > livre(i.equipamento_id)) || falta(i) > 0">
                 <td>
                   {{ descricao(equipPorId().get(i.equipamento_id)) }}
+                  @if (marcaDoItem(i); as m) {
+                    <small class="aviso">· {{ EMPRESA[m] }}</small>
+                  }
                   @if (o.data_evento && o.status !== "voltou" && i.qtd > livre(i.equipamento_id)) {
                     <br /><small class="erro">Só {{ livre(i.equipamento_id) }} livre{{ ondeItens().has(i.equipamento_id) ? " · em " + ondeItens().get(i.equipamento_id) : "" }}</small>
                   }
@@ -262,10 +277,10 @@
         @if (localDaOs(); as l) {
           <label class="check salvar-layout">
             <input type="checkbox" name="tambem_layout" [(ngModel)]="tambemLayout" />
-            {{ modeloDoLocal() ? "Atualizar também o layout de" : "Salvar também como layout de" }} {{ l.nome }}
+            {{ modelosDoLocal().length ? "Atualizar também o layout de" : "Salvar também como layout de" }} {{ l.nome }}
           </label>
         }
-        <a class="botao secundario" [routerLink]="['/', marca, 'os']">Cancelar</a>
+        <a class="botao secundario" [routerLink]="['/os']">Cancelar</a>
         <button type="button" class="secundario" [disabled]="salvando()" (click)="salvar(true)">Salvar e imprimir</button>
         <button type="submit" [disabled]="salvando()">{{ salvando() ? "Salvando…" : "Salvar OS" }}</button>
       </div>

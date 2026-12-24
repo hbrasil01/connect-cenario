@@ -1,6 +1,6 @@
 @if (os(); as o) {
   <div class="acoes-impressao nao-imprimir">
-    <a class="botao secundario" [routerLink]="['/', marca, 'os', o.id]">Voltar para a OS</a>
+    <a class="botao secundario" [routerLink]="['/os', o.id]">Voltar para a OS</a>
     <button type="button" (click)="imprimir()">Imprimir</button>
   </div>
   @if (erro()) {
@@ -9,16 +9,19 @@
 
   <article class="folha-os">
     <header class="folha-topo">
-      @if (marca === "connect") {
-        <div class="folha-logo">
-          <app-logo-connect class="logo-connect" />
-          <span class="logo-sub">DJs e Sonorização</span>
-        </div>
-      } @else {
-        <div class="folha-logo">
-          <app-logo-cenario class="logo-cenario" />
-        </div>
-      }
+      <div class="folha-logos" [class.duas]="logo('connect') && logo('cenario')">
+        @if (logo("connect")) {
+          <div class="folha-logo">
+            <app-logo-connect class="logo-connect" />
+            <span class="logo-sub">DJs e Sonorização</span>
+          </div>
+        }
+        @if (logo("cenario")) {
+          <div class="folha-logo">
+            <app-logo-cenario class="logo-cenario" />
+          </div>
+        }
+      </div>
       <div class="folha-numero">
         <div class="folha-os-n">OS nº {{ o.id }}</div>
         <div>Evento: <strong>{{ dataBR(o.data_evento) }}</strong></div>
@@ -36,7 +39,7 @@
         </div>
         <div><span class="r">Evento · início</span>{{ dataBR(o.data_evento) }} · {{ o.hora_evento ?? "—" }}</div>
         <div><span class="r">Desmontagem prevista</span>{{ dataBR(o.data_desmontagem ?? o.data_evento) }}</div>
-        @if (marca === "connect" && o.dj_rafael) {
+        @if (o.dj_rafael) {
           <div class="inteiro"><span class="r">DJ</span>Rafael Justen</div>
         }
       </div>
