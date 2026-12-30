@@ -4,11 +4,20 @@
       <h1>{{ o.id ? "OS nº " + o.id : "Nova OS" }} <small class="sub">Connect / Cenário</small></h1>
       <div class="acoes">
         @if (o.id) {
-          <a class="botao secundario" [routerLink]="['/os', o.id, 'imprimir']">Imprimir OS</a>
+          <a class="botao secundario" [routerLink]="['/os', o.id, 'imprimir']" [queryParams]="{ volta }">Imprimir OS</a>
         }
-        <a class="botao secundario" [routerLink]="['/os']">Voltar</a>
+        <a class="botao secundario" [routerLink]="fechar">Voltar</a>
       </div>
     </header>
+    @if (rascunhoDe(); as quando) {
+      <div class="faixa faixa-ok" role="status">
+        <div>
+          <strong>Rascunho de {{ quando }}, ainda não salvo.</strong>
+          Clique em Salvar OS para gravar e reservar o material. {{ avisoRascunho() }}
+        </div>
+        <button type="button" class="secundario" (click)="descartarRascunho()">Descartar rascunho</button>
+      </div>
+    }
 
     <form (ngSubmit)="salvar()">
       <div class="cartao largo">
@@ -303,7 +312,7 @@
             {{ modeloDoLocal() ? "Atualizar também o layout de" : "Salvar também como layout de" }} {{ l.nome }}
           </label>
         }
-        <a class="botao secundario" [routerLink]="['/os']">Cancelar</a>
+        <a class="botao secundario" [routerLink]="fechar">Cancelar</a>
         <button type="button" class="secundario" [disabled]="salvando()" (click)="salvar(true)">Salvar e imprimir</button>
         <button type="submit" [disabled]="salvando()">{{ salvando() ? "Salvando…" : "Salvar OS" }}</button>
       </div>

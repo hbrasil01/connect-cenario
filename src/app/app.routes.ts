@@ -13,13 +13,16 @@ import { PessoasComponent } from "./pessoas/pessoas.component";
 import { RafaelComponent } from "./rafael/rafael.component";
 import { VeiculosComponent } from "./veiculos/veiculos.component";
 
+// Sair da OS com alterações não salvas: pergunta se quer guardar um rascunho.
+const sairDaOs = [(os: OsFormComponent) => os.podeSair()];
+
 // Um acervo e uma lista de OS para as duas empresas.
 export const routes: Routes = [
   { path: "", redirectTo: "os", pathMatch: "full" },
 
   { path: "os", component: OsListaComponent },
-  { path: "os/nova", component: OsFormComponent },
-  { path: "os/:id", component: OsFormComponent },
+  { path: "os/nova", component: OsFormComponent, canDeactivate: sairDaOs },
+  { path: "os/:id", component: OsFormComponent, canDeactivate: sairDaOs },
   { path: "os/:id/imprimir", component: OsImpressaoComponent },
   { path: "calendario", component: CalendarioComponent },
   { path: "acervo", component: EquipamentosComponent },

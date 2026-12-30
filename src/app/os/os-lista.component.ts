@@ -1,9 +1,10 @@
 import { Component, computed, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
-import { dataBR, db, hoje, normalizar, STATUS_OS } from "../db";
+import { dataBR, db, hoje, normalizar, STATUS_OS, usuario } from "../db";
 import { avisar, confirmar } from "../dialogo";
 import { conflitosDaOs } from "../regras";
+import { apagarRascunho, listarRascunhos, type Rascunho } from "./rascunho";
 
 interface OsResumo {
   id: number;
@@ -27,6 +28,7 @@ export class OsListaComponent {
   lista = signal<OsResumo[]>([]);
   // Locais com layout (modelo): atalho para abrir a OS já preenchida.
   layouts = signal<{ local_id: number; nome: string; itens: number }[]>([]);
+  rascunhos = signal(listarRascunhos(usuario()!.id));
   busca = signal("");
   periodo = signal<"proximas" | "passadas" | "todas">("proximas");
   status = signal("");
@@ -71,6 +73,20 @@ export class OsListaComponent {
          FROM os ORDER BY data_evento DESC, id DESC`,
       ),
     );
+  }
+
+  quando(r: Rascunho<unknown>) {
+    return new Date(r.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  }
+
+  ehNova(r: Rascunho<unknown>) {
+    return r.chave.startsWith("nova");
+  }
+
+  async excluirRascunho(r: Rascunho<unknown>) {
+    if (!(await confirmar(`Excluir o rascunho ${r.cliente ? `de ${r.cliente}` : "sem cliente"}? O que foi digitado nele será perdido.`))) return;
+    apagarRascunho(usuario()!.id, r.chave);
+    this.rascunhos.set(listarRascunhos(usuario()!.id));
   }
 
   async mudarStatus(o: OsResumo, campo: HTMLSelectElement) {

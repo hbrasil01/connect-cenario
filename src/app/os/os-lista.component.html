@@ -20,6 +20,20 @@
     </div>
   </header>
 
+  @for (r of rascunhos(); track r.chave) {
+    <div class="faixa faixa-ok rascunho">
+      <div>
+        <strong>Rascunho não salvo:</strong>
+        {{ ehNova(r) ? "nova OS" : "OS nº " + r.chave }} · {{ r.cliente || "sem cliente" }} ·
+        {{ r.data_evento ? dataBR(r.data_evento) : "sem data" }} <small>(guardado em {{ quando(r) }})</small>
+      </div>
+      <div class="acoes">
+        <a class="botao" [routerLink]="ehNova(r) ? ['/os/nova'] : ['/os', r.chave]" [queryParams]="ehNova(r) ? { rascunho: r.chave } : {}">Continuar</a>
+        <button type="button" class="secundario" (click)="excluirRascunho(r)">Excluir rascunho</button>
+      </div>
+    </div>
+  }
+
   <div class="filtros">
     <label class="busca">
       Buscar

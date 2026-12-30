@@ -2,7 +2,7 @@
 // Não use confirm()/alert() do navegador: no Mac o WebView do Tauri não mostra essas janelas e
 // confirm() devolve false na hora, então a ação é cancelada sem nenhum aviso.
 
-function abrir(mensagem: string, botoes: { texto: string; classe: string; valor: boolean }[]): Promise<boolean> {
+function abrir(mensagem: string, botoes: { texto: string; classe: string; valor: string }[]): Promise<string> {
   return new Promise((resolve) => {
     const d = document.createElement("dialog");
     d.className = "dialogo";
@@ -17,14 +17,14 @@ function abrir(mensagem: string, botoes: { texto: string; classe: string; valor:
       botao.type = "button";
       botao.className = b.classe;
       botao.textContent = b.texto;
-      botao.onclick = () => d.close(b.valor ? "sim" : "");
+      botao.onclick = () => d.close(b.valor);
       acoes.append(botao);
     }
     d.append(p, acoes);
     // Esc também fecha, com returnValue vazio: conta como "Cancelar".
     d.onclose = () => {
       d.remove();
-      resolve(d.returnValue === "sim");
+      resolve(d.returnValue);
     };
     document.body.append(d);
     d.showModal(); // o foco vai para o primeiro botão (Cancelar, na confirmação)
@@ -32,13 +32,27 @@ function abrir(mensagem: string, botoes: { texto: string; classe: string; valor:
 }
 
 /** Pergunta antes de uma ação. Devolve true só se a pessoa clicar no botão da ação. */
-export function confirmar(mensagem: string, acao = "Excluir"): Promise<boolean> {
-  return abrir(mensagem, [
-    { texto: "Cancelar", classe: "secundario", valor: false },
-    { texto: acao, classe: acao === "Excluir" ? "perigo" : "", valor: true },
+export async function confirmar(mensagem: string, acao = "Excluir"): Promise<boolean> {
+  const r = await abrir(mensagem, [
+    { texto: "Cancelar", classe: "secundario", valor: "" },
+    { texto: acao, classe: acao === "Excluir" ? "perigo" : "", valor: "sim" },
   ]);
+  return r === "sim";
 }
 
 export async function avisar(mensagem: string): Promise<void> {
-  await abrir(mensagem, [{ texto: "Ok", classe: "", valor: true }]);
+  await abrir(mensagem, [{ texto: "Ok", classe: "", valor: "sim" }]);
+}
+
+/** Ao sair de uma OS com alterações não salvas. Esc = continuar na OS. */
+export async function perguntarRascunho(): Promise<"ficar" | "descartar" | "guardar"> {
+  const r = await abrir(
+    "Esta OS tem alterações que ainda não foram salvas.\n\nQuer guardar um rascunho para continuar depois? Ele fica só neste computador e ainda não reserva material, DJ, veículo nem equipe.",
+    [
+      { texto: "Continuar na OS", classe: "secundario", valor: "" },
+      { texto: "Sair sem salvar", classe: "perigo", valor: "descartar" },
+      { texto: "Guardar rascunho", classe: "", valor: "guardar" },
+    ],
+  );
+  return r === "guardar" || r === "descartar" ? r : "ficar";
 }

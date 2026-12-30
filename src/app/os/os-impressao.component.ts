@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from "@angular/common";
 import { Component, computed, inject, signal } from "@angular/core";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -25,11 +26,12 @@ interface Linha { categoria: string; nome: string; modelo: string | null; cor: s
 // Folha A4 que vai para a equipe: sem valores de pagamento (a folha passa de mão em mão).
 @Component({
   selector: "app-os-impressao",
-  imports: [RouterLink, LogoCenarioComponent, LogoConnectComponent],
+  imports: [NgTemplateOutlet, RouterLink, LogoCenarioComponent, LogoConnectComponent],
   templateUrl: "./os-impressao.component.html",
 })
 export class OsImpressaoComponent {
   private rota = inject(ActivatedRoute).snapshot;
+  volta = this.rota.queryParamMap.get("volta"); // de onde a OS foi aberta (ex.: calendário)
   dataBR = dataBR;
   STATUS_OS = STATUS_OS;
 
@@ -45,6 +47,12 @@ export class OsImpressaoComponent {
     const m = new Map<string, Linha[]>();
     for (const i of [...this.itens()].sort(ordemAcervo)) m.set(i.categoria, [...(m.get(i.categoria) ?? []), i]);
     return [...m.entries()];
+  });
+  // Uma linha por item; a primeira de cada categoria leva o título. Os 3 últimos itens são impressos junto das assinaturas.
+  linhas = computed(() => {
+    const todas = this.grupos().flatMap(([categoria, itens]) => itens.map((item, i) => ({ titulo: i === 0 ? categoria : "", item })));
+    const corte = Math.max(1, todas.length - 3);
+    return { corpo: todas.slice(0, corte), fim: todas.slice(corte) };
   });
   djs = computed(() =>
     [...(this.os()?.dj_rafael ? ["Rafael Justen"] : []), ...this.equipe().filter((p) => p.funcao === "DJ").map((p) => p.nome)].join(", "),
