@@ -362,7 +362,7 @@ app-login { flex: 1; display: flex; }
 .logo-sub { font-family: var(--titulo-sans); font-size: 7.5pt; letter-spacing: 0.2em; text-transform: uppercase; margin-top: 1.5mm; color: #333; }
 .folha-numero { text-align: right; }
 .folha-os-n { font-family: var(--serifa); font-size: 22pt; line-height: 1; }
-.folha-bloco { border: 1px solid #000; padding: 2mm 3mm; margin-bottom: 2.5mm; break-inside: avoid; }
+.folha-bloco { border: 1px solid #000; padding: 2mm 3mm; margin-bottom: 2.5mm; }
 .folha-bloco h2 { font-family: var(--titulo-sans); font-size: 8.5pt; font-weight: 500; letter-spacing: 0.15em; text-transform: uppercase; color: #000; margin: 0 0 1.5mm; }
 .folha-bloco h2 small { letter-spacing: normal; text-transform: none; font-weight: 400; }
 .folha-grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5mm 4mm; }
@@ -390,6 +390,25 @@ app-login { flex: 1; display: flex; }
 .linha-assinatura { flex: 1; border-bottom: 1px solid #000; height: 1em; }
 .folha-rodape { font-size: 7.5pt; color: #555; text-align: right; margin: 4mm 0 0; }
 
+/* Quebra de página: os quadros grandes (Equipe, Material) continuam na folha seguinte; o que não pode é cortar uma
+   linha ao meio ou deixar um título sozinho no pé da folha.
+   O WebKit (Mac) ignora break-inside dentro de tabelas: por isso as linhas são blocos em grade, e não display: table. */
+.folha-os table, .folha-os thead, .folha-os tbody { display: block; }
+.folha-os tr { display: grid; align-items: center; border-bottom: 1px solid #bbb; }
+.folha-os thead tr { border-bottom-color: #000; }
+.folha-os th, .folha-os td { border-bottom: 0; min-width: 0; overflow-wrap: anywhere; }
+.folha-os .marcar { width: auto; }
+.folha-veiculos tr { grid-template-columns: 1fr 35mm 1.4fr; }
+.folha-equipe tr { grid-template-columns: 1fr 1fr 24mm; }
+.folha-material tr { grid-template-columns: 1fr 23% 12% 12% 11mm 13mm 15mm; }
+.folha-os td[colspan] { grid-column: 1 / -1; }
+.folha-topo, .folha-inteiro, .folha-os tr, .folha-junto { break-inside: avoid; }
+/* Material em dois pedaços (o final vai com as assinaturas), sem emenda aparente. */
+.folha-continua { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+.folha-continuacao { border-top: 0; padding-top: 0; }
+/* O título "ocupa" também as primeiras linhas: se elas não couberem, ele vai junto para a outra folha. */
+.folha-lista h2 { break-inside: avoid; break-after: avoid; padding-bottom: 26mm; margin-bottom: -24.5mm; }
+
 @page { size: A4; margin: 10mm; }
 /* Calendário de OS */
 .cal-mes { min-width: 11rem; text-align: center; align-self: center; font-family: var(--titulo-sans); font-weight: 500; }
@@ -413,7 +432,7 @@ app-login { flex: 1; display: flex; }
 @media print {
   .menu, .faixa, .nao-imprimir { display: none !important; }
   :root, body { background: #fff; }
-  app-root { display: block; }
+  app-root { display: block; min-height: 0; }
   main { padding: 0; overflow: visible; }
   .folha-os { max-width: none; border: 0; box-shadow: none; padding: 0; }
 }

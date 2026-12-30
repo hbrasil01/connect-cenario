@@ -1,5 +1,5 @@
-import { Component, computed, signal } from "@angular/core";
-import { RouterLink } from "@angular/router";
+import { Component, computed, inject, signal } from "@angular/core";
+import { ActivatedRoute, RouterLink } from "@angular/router";
 import { dataBR, db, hoje, STATUS_OS } from "../db";
 import { diasDoMes, somarMes } from "./mes";
 
@@ -16,8 +16,9 @@ export class CalendarioComponent {
   SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
   hoje = hoje();
 
-  mes = signal(this.hoje.slice(0, 7));
-  dia = signal(this.hoje);
+  // Voltando de uma OS aberta aqui: reabre no mesmo dia.
+  dia = signal(inject(ActivatedRoute).snapshot.queryParamMap.get("dia") ?? this.hoje);
+  mes = signal(this.dia().slice(0, 7));
   festas = signal<Festa[]>([]);
   erro = signal("");
   private consulta = 0;
@@ -37,6 +38,11 @@ export class CalendarioComponent {
 
   constructor() {
     this.carregar();
+  }
+
+  // Endereço para a OS voltar para este dia ao ser fechada.
+  volta() {
+    return `/calendario?dia=${this.dia()}`;
   }
 
   quantas(n: number) {

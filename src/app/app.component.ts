@@ -15,9 +15,9 @@ export class AppComponent {
   semConexao = semConexao;
   usuario = usuario;
 
-  sair() {
-    usuario.set(null);
-    this.router.navigate(["/"]); // ao entrar de novo, começa da tela inicial
+  async sair() {
+    await this.router.navigate(["/os"]); // ao entrar de novo, começa da tela inicial
+    if (this.router.url === "/os") usuario.set(null); // senão a pessoa escolheu continuar na OS aberta
   }
   tentando = signal(false);
   voltou = signal(false);

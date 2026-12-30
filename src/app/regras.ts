@@ -125,3 +125,14 @@ export async function conflitosDaOs(tx: Pick<Conexao, "select">, id: number, hor
   }
   return conflitos;
 }
+
+/** Ordem do material no Acervo, na OS e na folha impressa: categoria, nome (tipo), modelo, tamanho e cor. */
+type NoAcervo = { categoria: string; nome: string; modelo?: string | null; tamanho?: string | null; cor?: string | null };
+const alfabetica = new Intl.Collator("pt-BR", { numeric: true });
+export function ordemAcervo(a: NoAcervo, b: NoAcervo): number {
+  for (const c of ["categoria", "nome", "modelo", "tamanho", "cor"] as const) {
+    const d = alfabetica.compare(a[c]?.trim() ?? "", b[c]?.trim() ?? "");
+    if (d) return d;
+  }
+  return 0;
+}

@@ -3,7 +3,7 @@ import { FormsModule } from "@angular/forms";
 import type { Conexao } from "../banco";
 import { dataBR, db, emUso, normalizar } from "../db";
 import { avisar, confirmar } from "../dialogo";
-import { agora, ITEM_LIVRE_SQL, RESERVAS_DO_ITEM_SQL } from "../regras";
+import { agora, ITEM_LIVRE_SQL, ordemAcervo, RESERVAS_DO_ITEM_SQL } from "../regras";
 
 interface Equipamento {
   id: number; // 0 = ainda não salvo
@@ -47,12 +47,10 @@ export class EquipamentosComponent {
 
   async carregar() {
     const conn = await db;
-    this.itens.set(
-      await conn.select<Equipamento[]>(
-        `SELECT id, categoria, nome, modelo, cor, tamanho, material, qtd_total, obs
-         FROM equipamentos ORDER BY categoria, nome, modelo`,
-      ),
+    const itens = await conn.select<Equipamento[]>(
+      `SELECT id, categoria, nome, modelo, cor, tamanho, material, qtd_total, obs FROM equipamentos ORDER BY id`,
     );
+    this.itens.set(itens.sort(ordemAcervo));
   }
 
   novo() {

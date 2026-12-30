@@ -2,11 +2,12 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import type { Conexao } from "../banco";
-import { db, paraCentavos, reais } from "../db";
-import { avisar, confirmar } from "../dialogo";
+import { db, paraCentavos, reais, usuario } from "../db";
+import { avisar, confirmar, perguntarRascunho } from "../dialogo";
+import { apagarRascunho, guardarRascunho, lerRascunho } from "./rascunho";
 
 class Conflito extends Error {}
-import { agora, diaDoEvento, ITEM_LIVRE_SQL, ONDE_ITENS_SQL, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
+import { agora, diaDoEvento, ITEM_LIVRE_SQL, ONDE_ITENS_SQL, ordemAcervo, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
 
 interface Ocupado { id: number; os_id: number; cliente: string }
 // id → "OS nº 12 (Ana)": onde a pessoa/veículo já está no período.
@@ -42,6 +43,8 @@ interface Equip {
 interface Item { equipamento_id: number; qtd: number; qtd_retornada: number | null; avaria: string | null }
 interface ItemVeiculo { veiculo_id: number; motorista_id: number | null }
 interface Membro { pessoa_id: number; funcao: string; valor: number | null; pago: boolean; dj: boolean } // dj: fica no quadro DJs, não em Equipe
+// Tudo o que se digita na OS.
+interface Conteudo { os: Cabecalho; itens: Item[]; veiculosOs: ItemVeiculo[]; equipe: Membro[] }
 interface Pessoa { id: number; nome: string; valor_padrao_centavos: number | null; dj: number }
 interface Veiculo { id: number; modelo: string; placa: string | null }
 
@@ -59,6 +62,19 @@ export class OsFormComponent {
   private router = inject(Router);
   private rota = inject(ActivatedRoute).snapshot;
   reais = reais;
+
+  // De onde a OS foi aberta (ex.: o dia no calendário). Só endereços do próprio app.
+  volta = this.rota.queryParamMap.get("volta");
+  fechar = this.router.parseUrl(this.volta?.startsWith("/") ? this.volta : "/os");
+
+  // Rascunho: ver rascunho.ts
+  private usuarioId = usuario()!.id;
+  private chave = this.rota.paramMap.get("id") ?? this.rota.queryParamMap.get("rascunho") ?? `nova-${Date.now()}`;
+  private base = ""; // conteúdo ao abrir; igual a ele = nada a perder
+  private guardado = ""; // conteúdo do rascunho guardado
+  private salvo = false;
+  rascunhoDe = signal(""); // data do rascunho aberto; "" = não é rascunho
+  avisoRascunho = signal("");
 
   os = signal<Cabecalho | null>(null);
   itens = signal<Item[]>([]);
@@ -91,11 +107,73 @@ export class OsFormComponent {
   salvando = signal(false);
 
   equipPorId = computed(() => new Map(this.equipamentos().map((e) => [e.id, e])));
+  // Material da OS sempre na ordem do Acervo, não na ordem em que foi adicionado.
+  itensEmOrdem = computed(() => {
+    const posicao = new Map(this.equipamentos().map((e, i) => [e.id, i]));
+    return [...this.itens()].sort((a, b) => (posicao.get(a.equipamento_id) ?? 0) - (posicao.get(b.equipamento_id) ?? 0));
+  });
   pessoaPorId = computed(() => new Map(this.pessoas().map((p) => [p.id, p])));
   veiculoPorId = computed(() => new Map(this.veiculos().map((v) => [v.id, v])));
 
   constructor() {
     this.carregar().catch((e) => this.erro.set(`Erro ao carregar a OS: ${e}`));
+  }
+
+  // ===== Rascunho =====
+
+  private conteudo() {
+    return JSON.stringify({ os: this.os(), itens: this.itens(), veiculosOs: this.veiculosOs(), equipe: this.equipe() });
+  }
+
+  // Chamado pela rota ao sair da OS. false = continua nela.
+  async podeSair(): Promise<boolean> {
+    const o = this.os();
+    if (!o || this.salvo) return true;
+    const agora = this.conteudo();
+    if (agora === this.base || agora === this.guardado) return true;
+    const resposta = await perguntarRascunho();
+    if (this.salvo) return true; // terminou de salvar com a pergunta aberta
+    if (resposta !== "guardar") return resposta === "descartar";
+    try {
+      guardarRascunho(this.usuarioId, {
+        chave: this.chave, em: new Date().toISOString(), cliente: o.cliente.trim(), data_evento: o.data_evento,
+        base: this.base, dados: JSON.parse(this.conteudo()),
+      });
+      return true;
+    } catch (e) {
+      await avisar(`Não foi possível guardar o rascunho: ${e}`);
+      return false;
+    }
+  }
+
+  // Põe na tela o rascunho guardado desta OS, se houver. Chamar com o conteúdo do banco já carregado.
+  private abrirRascunho() {
+    this.base = this.conteudo();
+    const r = lerRascunho<Conteudo>(this.usuarioId, this.chave);
+    if (!r) return;
+    const { os, itens, veiculosOs, equipe } = r.dados;
+    this.guardado = JSON.stringify({ os, itens, veiculosOs, equipe });
+    // O que foi excluído do cadastro depois do rascunho não pode mais ser gravado.
+    const i = itens.filter((x) => this.equipPorId().has(x.equipamento_id));
+    const v = veiculosOs.filter((x) => this.veiculoPorId().has(x.veiculo_id))
+      .map((x) => (x.motorista_id && !this.pessoaPorId().has(x.motorista_id) ? { ...x, motorista_id: null } : x));
+    const e = equipe.filter((x) => this.pessoaPorId().has(x.pessoa_id));
+    this.itens.set(i);
+    this.veiculosOs.set(v);
+    this.equipe.set(e);
+    this.os.set(os);
+    const avisos = [];
+    if (os.id && r.base !== this.base) avisos.push("Atenção: esta OS foi alterada depois do rascunho; salvar substitui essa alteração.");
+    if (this.conteudo() !== this.guardado) avisos.push("Alguns itens saíram porque foram excluídos do cadastro.");
+    this.avisoRascunho.set(avisos.join(" "));
+    this.rascunhoDe.set(new Date(r.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }));
+  }
+
+  async descartarRascunho() {
+    if (!(await confirmar("Descartar este rascunho? O que foi digitado nele será perdido.", "Descartar"))) return;
+    apagarRascunho(this.usuarioId, this.chave);
+    this.salvo = true; // nada mais a guardar
+    this.router.navigateByUrl(this.fechar);
   }
 
   descricao(e: Equip | undefined) {
@@ -125,12 +203,12 @@ export class OsFormComponent {
     const [equipamentos, pessoas, veiculos] = await Promise.all([
       conn.select<Equip[]>(
         `SELECT id, categoria, nome, modelo, cor, tamanho, qtd_total FROM equipamentos
-         ORDER BY categoria, nome, modelo`,
+         ORDER BY id`,
       ),
       conn.select<Pessoa[]>("SELECT id, nome, valor_padrao_centavos, dj FROM pessoas ORDER BY nome"),
       conn.select<Veiculo[]>("SELECT id, modelo, placa FROM veiculos ORDER BY modelo"),
     ]);
-    this.equipamentos.set(equipamentos);
+    this.equipamentos.set(equipamentos.sort(ordemAcervo));
     this.pessoas.set(pessoas);
     this.veiculos.set(veiculos);
     const locais = await conn.select<{ id: number; nome: string; endereco: string | null; bairro: string | null; cidade: string }[]>(
@@ -152,7 +230,8 @@ export class OsFormComponent {
         dj_rafael: false, cache: null, cache_rafael_recebido: false,
       });
       if (doLayout) await this.usarModelo();
-      else await this.atualizarDisponibilidade();
+      this.abrirRascunho();
+      await this.atualizarDisponibilidade();
       return;
     }
 
@@ -186,6 +265,7 @@ export class OsFormComponent {
       dj_rafael: !!o.dj_rafael, cache: o.cache_rafael_centavos == null ? null : o.cache_rafael_centavos / 100,
       cache_rafael_recebido: !!o.cache_rafael_recebido,
     });
+    this.abrirRascunho();
     await this.atualizarDisponibilidade();
   }
 
@@ -457,7 +537,10 @@ export class OsFormComponent {
         if (this.tambemLayout && local && this.itens().length) await this.gravarLayout(tx, local.id, o);
         return id;
       });
-      this.router.navigate(imprimir ? ["/os", id, "imprimir"] : ["/os"]);
+      this.salvo = true;
+      apagarRascunho(this.usuarioId, this.chave);
+      if (imprimir) this.router.navigate(["/os", id, "imprimir"], { queryParams: { volta: this.volta } });
+      else this.router.navigateByUrl(this.fechar);
     } catch (e) {
       this.erro.set(e instanceof Conflito ? e.message : `Erro ao salvar: ${e}`);
     } finally {

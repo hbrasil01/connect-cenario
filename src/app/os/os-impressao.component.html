@@ -1,6 +1,6 @@
 @if (os(); as o) {
   <div class="acoes-impressao nao-imprimir">
-    <a class="botao secundario" [routerLink]="['/os', o.id]">Voltar para a OS</a>
+    <a class="botao secundario" [routerLink]="['/os', o.id]" [queryParams]="{ volta }">Voltar para a OS</a>
     <button type="button" (click)="imprimir()">Imprimir</button>
   </div>
   @if (erro()) {
@@ -24,7 +24,7 @@
       </div>
     </header>
 
-    <section class="folha-bloco">
+    <section class="folha-bloco folha-inteiro">
       <div class="folha-grade">
         <div><span class="r">Cliente</span>{{ o.cliente }}</div>
         <div><span class="r">Contato</span>{{ o.contato ?? "—" }}</div>
@@ -41,9 +41,9 @@
       </div>
     </section>
 
-    <section class="folha-bloco">
+    <section class="folha-bloco folha-lista">
       <h2>Veículos</h2>
-      <table>
+      <table class="folha-veiculos">
         <tbody>
           @for (v of veiculos(); track $index) {
             <tr>
@@ -52,15 +52,15 @@
               <td>Motorista: {{ v.motorista ?? "________________" }}</td>
             </tr>
           } @empty {
-            <tr><td>—</td></tr>
+            <tr><td colspan="3">—</td></tr>
           }
         </tbody>
       </table>
     </section>
 
-    <section class="folha-bloco">
+    <section class="folha-bloco folha-lista">
       <h2>Equipe</h2>
-      <table>
+      <table class="folha-equipe">
         <tbody>
           @for (p of equipe(); track $index) {
             <tr>
@@ -69,13 +69,13 @@
               <td class="marcar">☐ presente</td>
             </tr>
           } @empty {
-            <tr><td>—</td></tr>
+            <tr><td colspan="3">—</td></tr>
           }
         </tbody>
       </table>
     </section>
 
-    <section class="folha-bloco">
+    <section class="folha-bloco folha-lista" [class.folha-continua]="linhas().fim.length">
       <h2>Material <small>({{ totalItens() }} peças)</small></h2>
       <table class="folha-material">
         <thead>
@@ -89,38 +89,55 @@
             <th class="marcar">Voltou</th>
           </tr>
         </thead>
-        <tbody>
-          @for (g of grupos(); track g[0]) {
-            <tr class="folha-categoria"><td colspan="7">{{ g[0] }}</td></tr>
-            @for (i of g[1]; track $index) {
-              <tr>
-                <td>{{ i.nome }}</td>
-                <td>{{ i.modelo ?? "—" }}</td>
-                <td>{{ i.cor ?? "—" }}</td>
-                <td>{{ i.tamanho ?? "—" }}</td>
-                <td class="num">{{ i.qtd }}</td>
-                <td class="marcar">☐</td>
-                <td class="marcar">☐</td>
-              </tr>
-            }
-          } @empty {
-            <tr><td colspan="7">Nenhum material nesta OS.</td></tr>
-          }
-        </tbody>
+        @for (l of linhas().corpo; track $index) {
+          <ng-container [ngTemplateOutlet]="linha" [ngTemplateOutletContext]="{ $implicit: l }" />
+        } @empty {
+          <tbody><tr><td colspan="7">Nenhum material nesta OS.</td></tr></tbody>
+        }
       </table>
     </section>
 
-    <section class="folha-bloco">
-      <h2>Observações</h2>
-      <div class="folha-obs">{{ o.obs ?? "" }}</div>
-    </section>
-
-    <footer class="folha-assinaturas">
-      <div>Resp. saída<span class="linha-assinatura"></span></div>
-      <div>Resp. retorno<span class="linha-assinatura"></span></div>
-    </footer>
-    <p class="folha-rodape">OS nº {{ o.id }} · {{ STATUS_OS[o.status] }} · impressa em {{ impressoEm }}</p>
+    <!-- Últimos itens, observações e assinaturas no mesmo bloco: a assinatura nunca fica sozinha em uma folha. -->
+    <div class="folha-inteiro">
+      @if (linhas().fim.length) {
+        <section class="folha-bloco folha-continuacao">
+          <table class="folha-material" aria-label="Material (continuação)">
+            @for (l of linhas().fim; track $index) {
+              <ng-container [ngTemplateOutlet]="linha" [ngTemplateOutletContext]="{ $implicit: l }" />
+            }
+          </table>
+        </section>
+      }
+      <section class="folha-bloco">
+        <h2>Observações</h2>
+        <div class="folha-obs">{{ o.obs ?? "" }}</div>
+      </section>
+  
+      <footer class="folha-assinaturas">
+        <div>Resp. saída<span class="linha-assinatura"></span></div>
+        <div>Resp. retorno<span class="linha-assinatura"></span></div>
+      </footer>
+      <p class="folha-rodape">OS nº {{ o.id }} · {{ STATUS_OS[o.status] }} · impressa em {{ impressoEm }}</p>
+    </div>
   </article>
+
+  <!-- A categoria e o primeiro item dela ficam na mesma folha. -->
+  <ng-template #linha let-l>
+    <tbody class="folha-junto">
+      @if (l.titulo) {
+        <tr class="folha-categoria"><td colspan="7">{{ l.titulo }}</td></tr>
+      }
+      <tr>
+        <td>{{ l.item.nome }}</td>
+        <td>{{ l.item.modelo ?? "—" }}</td>
+        <td>{{ l.item.cor ?? "—" }}</td>
+        <td>{{ l.item.tamanho ?? "—" }}</td>
+        <td class="num">{{ l.item.qtd }}</td>
+        <td class="marcar">☐</td>
+        <td class="marcar">☐</td>
+      </tr>
+    </tbody>
+  </ng-template>
 } @else if (erro()) {
   <p class="erro" role="alert">{{ erro() }}</p>
 }
