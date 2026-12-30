@@ -6,7 +6,7 @@ import { db, paraCentavos, reais } from "../db";
 import { avisar, confirmar } from "../dialogo";
 
 class Conflito extends Error {}
-import { agora, diaDoEvento, ITEM_LIVRE_SQL, ONDE_ITENS_SQL, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
+import { agora, diaDoEvento, ITEM_LIVRE_SQL, ONDE_ITENS_SQL, ordemAcervo, PESSOAS_OCUPADAS_SQL, periodoOs, RAFAEL_OCUPADO_SQL, VEICULOS_OCUPADOS_SQL } from "../regras";
 
 interface Ocupado { id: number; os_id: number; cliente: string }
 // id → "OS nº 12 (Ana)": onde a pessoa/veículo já está no período.
@@ -91,6 +91,11 @@ export class OsFormComponent {
   salvando = signal(false);
 
   equipPorId = computed(() => new Map(this.equipamentos().map((e) => [e.id, e])));
+  // Material da OS sempre na ordem do Acervo, não na ordem em que foi adicionado.
+  itensEmOrdem = computed(() => {
+    const posicao = new Map(this.equipamentos().map((e, i) => [e.id, i]));
+    return [...this.itens()].sort((a, b) => (posicao.get(a.equipamento_id) ?? 0) - (posicao.get(b.equipamento_id) ?? 0));
+  });
   pessoaPorId = computed(() => new Map(this.pessoas().map((p) => [p.id, p])));
   veiculoPorId = computed(() => new Map(this.veiculos().map((v) => [v.id, v])));
 
@@ -125,12 +130,12 @@ export class OsFormComponent {
     const [equipamentos, pessoas, veiculos] = await Promise.all([
       conn.select<Equip[]>(
         `SELECT id, categoria, nome, modelo, cor, tamanho, qtd_total FROM equipamentos
-         ORDER BY categoria, nome, modelo`,
+         ORDER BY id`,
       ),
       conn.select<Pessoa[]>("SELECT id, nome, valor_padrao_centavos, dj FROM pessoas ORDER BY nome"),
       conn.select<Veiculo[]>("SELECT id, modelo, placa FROM veiculos ORDER BY modelo"),
     ]);
-    this.equipamentos.set(equipamentos);
+    this.equipamentos.set(equipamentos.sort(ordemAcervo));
     this.pessoas.set(pessoas);
     this.veiculos.set(veiculos);
     const locais = await conn.select<{ id: number; nome: string; endereco: string | null; bairro: string | null; cidade: string }[]>(

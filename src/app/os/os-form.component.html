@@ -169,7 +169,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (i of itens(); track i.equipamento_id) {
+            @for (i of itensEmOrdem(); track i.equipamento_id) {
               <tr [class.falta]="(o.data_evento && o.status !== 'voltou' && i.qtd > livre(i.equipamento_id)) || falta(i) > 0">
                 <td>
                   {{ descricao(equipPorId().get(i.equipamento_id)) }}

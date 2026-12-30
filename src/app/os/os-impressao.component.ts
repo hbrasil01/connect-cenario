@@ -4,6 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { dataBR, db, STATUS_OS } from "../db";
 import { LogoCenarioComponent } from "../logo-cenario.component";
 import { LogoConnectComponent } from "../logo-connect.component";
+import { ordemAcervo } from "../regras";
 
 interface Cabecalho {
   id: number;
@@ -39,11 +40,11 @@ export class OsImpressaoComponent {
   erro = signal("");
   impressoEm = new Date().toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 
-  // Material agrupado por categoria, na ordem alfabética: facilita separar no galpão.
+  // Material agrupado por categoria, na ordem do Acervo: facilita separar no galpão.
   grupos = computed(() => {
     const m = new Map<string, Linha[]>();
-    for (const i of this.itens()) m.set(i.categoria, [...(m.get(i.categoria) ?? []), i]);
-    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b, "pt-BR"));
+    for (const i of [...this.itens()].sort(ordemAcervo)) m.set(i.categoria, [...(m.get(i.categoria) ?? []), i]);
+    return [...m.entries()];
   });
   djs = computed(() =>
     [...(this.os()?.dj_rafael ? ["Rafael Justen"] : []), ...this.equipe().filter((p) => p.funcao === "DJ").map((p) => p.nome)].join(", "),
@@ -66,7 +67,7 @@ export class OsImpressaoComponent {
       await conn.select<Linha[]>(
         `SELECT e.categoria, e.nome, e.modelo, e.cor, e.tamanho, oi.qtd
          FROM os_itens oi JOIN equipamentos e ON e.id = oi.equipamento_id
-         WHERE oi.os_id = $1 ORDER BY e.categoria, e.nome, e.modelo`,
+         WHERE oi.os_id = $1 ORDER BY e.id`,
         [id],
       ),
     );

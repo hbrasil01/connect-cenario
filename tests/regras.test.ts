@@ -8,6 +8,7 @@ import {
   conflitosDaOs,
   diaDoEvento,
   ITEM_LIVRE_SQL,
+  ordemAcervo,
   PESSOAS_OCUPADAS_SQL,
   periodoOs,
   RAFAEL_OCUPADO_SQL,
@@ -177,4 +178,10 @@ test("conflitosDaOs: aponta o que está em outra OS, e onde", async () => {
   ], "reabrir a OS 12 poria o gerador e o Rafael em dois lugares");
   db.exec("INSERT INTO os_veiculos (os_id, veiculo_id, motorista_id) VALUES (12, 1, 1)");
   assert.deepEqual((await conflitosDaOs(tx, 12, hora)).slice(1, 3), ["Hilux já está em OS nº 11 (Bia)", "João já está em OS nº 10 (Ana)"]);
+});
+
+test("material na ordem do acervo: categoria, tipo, modelo e tamanho", () => {
+  const i = (categoria: string, nome: string, modelo: string | null = null, tamanho: string | null = null) => ({ categoria, nome, modelo, tamanho });
+  const certo = [i("Átrio", "Vaso"), i("Lustre", "Gota", null, "80 cm"), i("Lustre", "Gota", null, "100 cm"), i("som", "Cabo"), i("Som", "Caixa"), i("Som", "Caixa", "EV"), i("Som", "Caixa", "JBL")];
+  assert.deepEqual([...certo].reverse().sort(ordemAcervo).map((x) => Object.values(x).join()), certo.map((x) => Object.values(x).join()));
 });
