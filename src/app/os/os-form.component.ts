@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import type { Conexao } from "../banco";
 import { db, paraCentavos, reais, usuario } from "../db";
 import { avisar, confirmar, perguntarRascunho } from "../dialogo";
-import { EscolherVariosComponent, type Escolha, type Opcao } from "../escolher-varios.component";
+import { SeletorItensComponent, type Opcao } from "../seletor-itens.component";
 import { EMPRESAS, lerOrcamento, ligarOs, OrcamentoJaNaOs, paraOs, type Empresa } from "../orcamentos/orcamentos-regras";
 import { apagarRascunho, guardarRascunho, lerRascunho } from "./rascunho";
 
@@ -59,7 +59,7 @@ const nulo = (s: string) => s.trim() || null;
 
 @Component({
   selector: "app-os-form",
-  imports: [FormsModule, RouterLink, EscolherVariosComponent],
+  imports: [FormsModule, RouterLink, SeletorItensComponent],
   templateUrl: "./os-form.component.html",
 })
 export class OsFormComponent {
@@ -105,7 +105,6 @@ export class OsFormComponent {
   rafaelOcupado = signal(""); // "" = livre
 
   // Campos de "adicionar"
-  novoItem = { equipamento_id: 0, qtd: 1 };
   novoVeiculo = { veiculo_id: 0, motorista_id: 0 };
   novoMembro = { pessoa_id: 0, funcao: "" };
 
@@ -191,18 +190,6 @@ export class OsFormComponent {
   // Livre no período, descontando as OUTRAS OS.
   livre(equipamentoId: number) {
     return this.disponivel().get(equipamentoId) ?? 0;
-  }
-
-  // O que ainda dá para adicionar: livre menos o que já está nesta OS.
-  restante(equipamentoId: number) {
-    const aqui = this.itens().find((i) => i.equipamento_id === equipamentoId);
-    return Math.max(0, this.livre(equipamentoId) - Number(aqui?.qtd ?? 0));
-  }
-
-  situacao(equipamentoId: number) {
-    if (!this.os()?.data_evento) return " — escolha a data do evento";
-    const onde = this.ondeItens().get(equipamentoId);
-    return ` — livre ${this.restante(equipamentoId)}${onde ? ` · em ${onde}` : ""}`;
   }
 
   async carregar() {
@@ -342,18 +329,6 @@ export class OsFormComponent {
     this.rafaelOcupado.set(rafael.map((r) => `OS nº ${r.os_id} (${r.cliente})`).join(", "));
   }
 
-  async adicionarItem() {
-    const { equipamento_id, qtd } = this.novoItem;
-    const q = Number(qtd);
-    if (!equipamento_id || !Number.isInteger(q) || q <= 0) return;
-    if (q > this.restante(equipamento_id)) {
-      await avisar(`${this.descricao(this.equipPorId().get(equipamento_id))}${this.situacao(equipamento_id)}. Não dá para adicionar ${q}.`);
-      return;
-    }
-    this.somar(equipamento_id, q);
-    this.novoItem = { equipamento_id: 0, qtd: 1 };
-  }
-
   private somar(equipamento_id: number, q: number) {
     const existente = this.itens().find((i) => i.equipamento_id === equipamento_id);
     if (existente) {
@@ -364,14 +339,20 @@ export class OsFormComponent {
     }
   }
 
-  // Janela "Escolher vários": o que ainda dá para adicionar de cada item, já descontado o que está nesta OS.
-  opcoesDeMaterial(): Opcao[] {
-    return this.equipamentos().map((e) => ({
-      chave: String(e.id), categoria: e.categoria, texto: [e.nome, e.modelo, e.cor, e.tamanho].filter(Boolean).join(" "), livre: this.restante(e.id),
-    }));
+  // Lista com caixinhas: marcar inclui 1 na hora; a quantidade se acerta na lista ou na tabela.
+  opcoesDeMaterial = computed(() => this.equipamentos().map((e): Opcao => ({
+    chave: String(e.id), categoria: e.categoria, texto: [e.nome, e.modelo, e.cor, e.tamanho].filter(Boolean).join(" "),
+    livre: this.livre(e.id), nota: this.ondeItens().has(e.id) ? `em ${this.ondeItens().get(e.id)}` : "",
+  })));
+  qtdNaOs = (chave: string) => this.itens().find((i) => i.equipamento_id === Number(chave))?.qtd;
+  marcarMaterial({ chave, sim }: { chave: string; sim: boolean }) {
+    if (sim) this.somar(Number(chave), 1);
+    else this.itens.set(this.itens().filter((i) => i.equipamento_id !== Number(chave)));
   }
-  adicionarVarios(escolhas: Escolha[]) {
-    for (const e of escolhas) this.somar(Number(e.chave), e.qtd);
+  mudarQtd(chave: string, qtd: number) {
+    const i = this.itens().find((x) => x.equipamento_id === Number(chave));
+    if (i) i.qtd = qtd;
+    this.itens.set([...this.itens()]); // avisa a lista e a tabela
   }
 
   // ===== Modelos por local =====
