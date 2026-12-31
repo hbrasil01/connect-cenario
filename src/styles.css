@@ -188,6 +188,16 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .dialogo::backdrop { background: rgb(15 20 36 / 0.45); }
 .dialogo p { margin: 0 0 1.25rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 
+/* Fotos do Acervo */
+.foto-lista { display: block; width: 64px; height: 44px; object-fit: cover; border-radius: 4px; }
+td.col-foto { padding-block: 0.35rem; padding-right: 0; }
+.foto-form { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
+.foto-item { width: 150px; height: 100px; object-fit: contain; border: 1px solid var(--borda); border-radius: 6px; background: var(--marfim); }
+.sem-foto { display: flex; align-items: center; justify-content: center; color: var(--texto-suave); font-size: 0.85rem; }
+.importar-itens { display: flex; flex-direction: column; gap: 0.4rem; }
+.importar-itens > div { display: flex; gap: 0.5rem; align-items: center; }
+.importar-itens select { flex: 1; min-width: 0; }
+
 .sub { font-family: var(--titulo-sans); font-size: 0.85rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--dourado); margin: 0.25rem 0 0; }
 h1 .sub { font-size: 0.8rem; margin-left: 0.5rem; }
 
