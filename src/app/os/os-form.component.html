@@ -154,6 +154,7 @@
           </label>
           <label class="curto">Qtd <input name="novo_qtd" type="number" min="1" step="1" [(ngModel)]="novoItem.qtd" /></label>
           <button type="button" class="secundario" (click)="adicionarItem()">Adicionar</button>
+          <button type="button" [disabled]="!o.data_evento" (click)="varios.abrir(opcoesDeMaterial())">Escolher vários</button>
         </div>
         @if (mostrarRetorno() && itens().length) {
           <div class="retorno-topo">
@@ -317,6 +318,7 @@
         <button type="submit" [disabled]="salvando()">{{ salvando() ? "Salvando…" : "Salvar OS" }}</button>
       </div>
     </form>
+    <app-escolher-varios #varios [limitar]="true" (escolhidos)="adicionarVarios($event)" />
   } @else if (erro()) {
     <p class="erro" role="alert">{{ erro() }}</p>
   }

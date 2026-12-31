@@ -1,0 +1,139 @@
+<section>
+  @if (orc(); as o) {
+    <header class="topo">
+      <h1>{{ o.id ? "Orçamento nº " + o.id : "Novo orçamento" }}</h1>
+      <a class="botao secundario" routerLink="/orcamentos">Voltar</a>
+    </header>
+
+    <form (ngSubmit)="salvar()">
+      <div class="cartao orc-largo">
+        <div class="grade">
+          <label>Cliente <input name="cliente" [(ngModel)]="o.cliente" required /></label>
+          <label>Contato <input name="contato" [(ngModel)]="o.contato" placeholder="Nome e telefone" /></label>
+          <label>Data do evento <input name="data_evento" type="date" [(ngModel)]="o.data_evento" (ngModelChange)="atualizarLivres()" /></label>
+          <label>Validade (dias) <input name="validade" type="number" min="1" step="1" [(ngModel)]="o.validade_dias" /></label>
+          <label class="inteiro">
+            Local
+            <input name="local" [(ngModel)]="o.local" list="orc-locais" placeholder="Comece a digitar o nome do local" />
+          </label>
+          <datalist id="orc-locais">
+            @for (l of locais(); track l) {
+              <option [value]="l"></option>
+            }
+          </datalist>
+          <label class="inteiro">
+            Observações internas (não saem no PDF)
+            <textarea name="obs" rows="2" [(ngModel)]="o.obs"></textarea>
+          </label>
+        </div>
+      </div>
+
+      @for (e of EMPRESAS; track e.id) {
+        @let s = situacoes()[e.id];
+        <div class="cartao orc-largo" [class.orc-connect]="e.id === 'connect'" [attr.data-empresa]="e.id">
+          <div class="orc-topo">
+            <h2>{{ e.nome }}</h2>
+            <label>
+              Situação
+              <select [name]="'status-' + e.id" [(ngModel)]="s.status" (ngModelChange)="mudarStatus(s)">
+                @for (op of STATUS; track op[0]) {
+                  <option [value]="op[0]">{{ op[1] }}</option>
+                }
+              </select>
+            </label>
+            <button type="button" class="secundario" [disabled]="salvando() || !das(e.id).length" (click)="pdf(e.id)">Salvar e ver PDF</button>
+          </div>
+          @if (vencido(s)) {
+            <p class="erro">A validade deste orçamento já venceu.</p>
+          }
+
+          @for (l of das(e.id); track l.chave; let primeira = $first, ultima = $last) {
+            <div class="orc-linha">
+              @if (minis().get(l.foto_id ?? 0); as f) {
+                <img [src]="f" alt="" />
+              } @else {
+                <span class="sem-foto">Sem foto</span>
+              }
+              <div class="orc-texto">
+                <input [name]="'titulo-' + l.chave" [(ngModel)]="l.titulo" aria-label="Título" placeholder="Título" />
+                <textarea [name]="'descricao-' + l.chave" [(ngModel)]="l.descricao" [rows]="l.descricao.length > 90 ? 4 : 2" aria-label="Descrição" placeholder="Descrição (opcional)"></textarea>
+                @if (disponibilidade(l); as d) {
+                  <small [class.erro]="d.falta" [class.ok]="!d.falta">{{ d.texto }}</small>
+                }
+              </div>
+              <label>
+                Qtd
+                <input [name]="'qtd-' + l.chave" type="number" min="1" step="1" [(ngModel)]="l.qtd" (ngModelChange)="mudarQtd(l)" />
+              </label>
+              <div>
+                <label>
+                  Valor total (R$)
+                  <input [name]="'valor-' + l.chave" type="number" min="0" step="0.01" [(ngModel)]="l.valor" (ngModelChange)="l.manual = $event !== null" [disabled]="l.incluso" />
+                </label>
+                <label class="check"><input type="checkbox" [name]="'incluso-' + l.chave" [(ngModel)]="l.incluso" /> Incluso</label>
+              </div>
+              <div class="orc-botoes">
+                <button type="button" class="secundario" [disabled]="primeira" (click)="mover(l, -1)" [attr.aria-label]="'Subir ' + l.titulo">↑</button>
+                <button type="button" class="secundario" [disabled]="ultima" (click)="mover(l, 1)" [attr.aria-label]="'Descer ' + l.titulo">↓</button>
+                <button type="button" class="perigo" (click)="remover(l)">Remover</button>
+              </div>
+            </div>
+          }
+
+          <div class="linha-add">
+            <label class="cresce">
+              Adicionar
+              <select [name]="'novo-' + e.id" [(ngModel)]="novo[e.id].escolha">
+                <option value="">Escolha um item do Acervo ou pacote</option>
+                @if (e.id === "connect") {
+                  <optgroup label="Pacotes prontos">
+                    @for (p of pacotes(); track p.id) {
+                      <option [value]="'p' + p.id">{{ p.nome }}</option>
+                    }
+                  </optgroup>
+                }
+                @for (i of itens(); track i.id) {
+                  <option [value]="'i' + i.id">{{ i.categoria }} – {{ descricaoItem(i) }}</option>
+                }
+                @if (e.id === "cenario") {
+                  <optgroup label="Pacotes prontos">
+                    @for (p of pacotes(); track p.id) {
+                      <option [value]="'p' + p.id">{{ p.nome }}</option>
+                    }
+                  </optgroup>
+                }
+              </select>
+            </label>
+            <label class="curto">Qtd <input [name]="'novo-qtd-' + e.id" type="number" min="1" step="1" [(ngModel)]="novo[e.id].qtd" /></label>
+            <button type="button" class="secundario" (click)="adicionar(e.id)">Adicionar</button>
+            <button type="button" (click)="abrirVarios(e.id, varios)">Escolher vários</button>
+            <button type="button" class="secundario" (click)="linhaLivre(e.id)">+ Linha livre</button>
+          </div>
+
+          <div class="orc-totais">
+            @if (e.id === "cenario") {
+              <label>Frete, montagem e desmontagem (R$) <input name="frete" type="number" min="0" step="0.01" [(ngModel)]="o.frete" /></label>
+            }
+            <label>Sinal (%) <input [name]="'sinal-' + e.id" type="number" min="0" max="100" step="1" [(ngModel)]="s.sinal_pct" /></label>
+            <p>Sinal: {{ reais(sinal(e.id)) }}<br /><strong>Total {{ e.nome }}: {{ reais(total(e.id)) }}</strong></p>
+          </div>
+        </div>
+      }
+
+      <div class="metrica orc-largo orc-geral"><span>Total das duas empresas</span><strong>{{ reais(total("cenario") + total("connect")) }}</strong></div>
+      @if (erro()) {
+        <p class="erro" role="alert">{{ erro() }}</p>
+      }
+      <div class="acoes orc-largo">
+        <a class="botao secundario" routerLink="/orcamentos">Cancelar</a>
+        <button type="submit" [disabled]="salvando()">{{ salvando() ? "Salvando…" : "Salvar orçamento" }}</button>
+      </div>
+    </form>
+    <app-escolher-varios #varios [comFoto]="true" (escolhidos)="adicionarVarios($event)" />
+  } @else if (erro()) {
+    <p class="erro" role="alert">{{ erro() }}</p>
+    <a class="botao secundario" routerLink="/orcamentos">Voltar</a>
+  } @else {
+    <p class="aviso">Carregando…</p>
+  }
+</section>

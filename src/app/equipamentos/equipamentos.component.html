@@ -48,21 +48,9 @@
           <input name="preco" type="number" min="0" step="0.01" [(ngModel)]="e.preco" placeholder="Opcional" />
         </label>
       </div>
-      <div class="foto-form">
-        @if (fotoAtual(); as f) {
-          <img class="foto-item" [src]="f" alt="Foto do item" />
-        } @else {
-          <span class="foto-item sem-foto">Sem foto</span>
-        }
-        <button type="button" class="secundario" [disabled]="lendoFoto()" (click)="arquivo.click()">
-          {{ lendoFoto() ? "Abrindo…" : fotoAtual() ? "Trocar foto" : "Escolher foto" }}
-        </button>
-        <input #arquivo type="file" accept="image/*" hidden aria-label="Foto do item" (change)="escolherFoto(arquivo)" />
-        @if (fotoAtual()) {
-          <button type="button" class="secundario" (click)="fotoNova.set(null)">Tirar foto</button>
-        }
-        <span class="aviso">Ilustrativa, para o orçamento.</span>
-      </div>
+      @for (item of [e]; track item) {
+        <app-foto-campo [fotoId]="e.foto_id" [(nova)]="fotoNova" (erro)="erro.set($event)" />
+      }
       <datalist id="lista-categorias">
         @for (c of categorias(); track c) {
           <option [value]="c"></option>
@@ -72,7 +60,7 @@
         <p class="erro" role="alert">{{ erro() }}</p>
       }
       <div class="acoes">
-        <button type="submit" [disabled]="salvando() || lendoFoto()">{{ salvando() ? "Salvando…" : "Salvar" }}</button>
+        <button type="submit" [disabled]="salvando()">{{ salvando() ? "Salvando…" : "Salvar" }}</button>
         <button type="button" class="secundario" (click)="editando.set(null)">Cancelar</button>
       </div>
     </form>

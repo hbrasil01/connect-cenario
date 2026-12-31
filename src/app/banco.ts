@@ -57,6 +57,8 @@ const RESUMO: Record<string, (r: any) => string> = {
   veiculos: (r) => [r.modelo, r.placa].filter(Boolean).join(" "),
   locais: (r) => `${r.nome} (${r.cidade})`,
   modelos: (r) => `layout do local #${r.local_id}`,
+  orcamentos: (r) => [`nº ${r.id}`, r.cliente, r.data_evento].filter(Boolean).join(" · "),
+  pacotes: (r) => r.nome,
   usuarios: (r) => `${r.nome} (login ${r.login})`, // nunca grava hash/salt
 };
 const ACAO: Record<string, "criou" | "alterou" | "excluiu"> = { INSERT: "criou", UPDATE: "alterou", DELETE: "excluiu" };

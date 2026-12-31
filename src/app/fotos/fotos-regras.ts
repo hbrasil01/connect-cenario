@@ -35,15 +35,16 @@ export function sugerirItens(arquivo: string, itens: ItemNome[]): number[] {
 
 /** Apaga a foto se nenhum cadastro aponta mais para ela. */
 export async function apagarFotoSemUso(tx: Conexao, id: number | null | undefined) {
-  if (id) await tx.execute("DELETE FROM fotos WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM equipamentos WHERE foto_id = $1)", [id]);
+  if (id) await tx.execute(`DELETE FROM fotos WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM equipamentos WHERE foto_id = $1)
+    AND NOT EXISTS (SELECT 1 FROM pacotes WHERE foto_id = $1) AND NOT EXISTS (SELECT 1 FROM orcamento_linhas WHERE foto_id = $1)`, [id]);
 }
 
-/** Troca a foto dos itens (null = tira). Devolve o id novo. Chamar dentro de uma transação. */
-export async function gravarFoto(tx: Conexao, itens: number[], foto: Foto | null): Promise<number | null> {
+/** Troca a foto dos itens do Acervo ou dos pacotes (null = tira). Devolve o id novo. Chamar dentro de uma transação. */
+export async function gravarFoto(tx: Conexao, itens: number[], foto: Foto | null, tabela: "equipamentos" | "pacotes" = "equipamentos"): Promise<number | null> {
   const id = foto ? (await tx.execute("INSERT INTO fotos (jpeg, mini) VALUES ($1, $2)", [foto.jpeg, foto.mini])).lastInsertId : null;
   for (const item of itens) {
-    const [antes] = await tx.select<{ foto_id: number | null }[]>("SELECT foto_id FROM equipamentos WHERE id = $1", [item]);
-    await tx.execute("UPDATE equipamentos SET foto_id = $1 WHERE id = $2", [id, item]);
+    const [antes] = await tx.select<{ foto_id: number | null }[]>(`SELECT foto_id FROM ${tabela} WHERE id = $1`, [item]);
+    await tx.execute(`UPDATE ${tabela} SET foto_id = $1 WHERE id = $2`, [id, item]);
     await apagarFotoSemUso(tx, antes?.foto_id);
   }
   await apagarFotoSemUso(tx, id); // os itens podem ter sido excluídos em outro computador
