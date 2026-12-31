@@ -8,7 +8,7 @@
 - [x] Regras sem tela em `orcamentos-regras.ts` (totais, sinal, validade, o que falta para o PDF, divisão em páginas, gravar, ler, excluir), com testes em `tests/orcamentos.test.ts`.
 - [x] Telas: lista, formulário, pacotes e textos do rodapé, PDF.
 - [x] Impressão no Mac: `imprimir_mac` aceita margem e nome do arquivo; a OS continua com 10 mm.
-- [x] Pedido durante a obra: janela "Escolher vários" (`escolher-varios.component`), na OS e no orçamento. Na OS barra acima do que está livre; no orçamento só avisa.
+- [x] Pedido durante a obra: campo de seleção com caixinhas (`seletor-itens.component`), na OS e no orçamento. Marcar inclui na hora. Na OS não marca o que não está livre; no orçamento só avisa.
 
 **Decisões**
 - Orçamento não reserva nem bloqueia material; só mostra o que está livre na data.

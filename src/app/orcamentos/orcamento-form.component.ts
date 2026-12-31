@@ -3,7 +3,7 @@ import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { db, hoje, paraCentavos, reais } from "../db";
 import { perguntarAprovado, perguntarSalvar } from "../dialogo";
-import { EscolherVariosComponent, type Escolha, type Opcao } from "../escolher-varios.component";
+import { SeletorItensComponent, type Opcao } from "../seletor-itens.component";
 import { carregarMinis, minis } from "../fotos/fotos";
 import { agora, ITEM_LIVRE_SQL, ordemAcervo } from "../regras";
 import {
@@ -22,7 +22,7 @@ const inteiro = (v: unknown, min: number, max: number) => Number.isInteger(Numbe
 
 @Component({
   selector: "app-orcamento-form",
-  imports: [FormsModule, RouterLink, EscolherVariosComponent],
+  imports: [FormsModule, RouterLink, SeletorItensComponent],
   templateUrl: "./orcamento-form.component.html",
 })
 export class OrcamentoFormComponent {
@@ -46,8 +46,6 @@ export class OrcamentoFormComponent {
   itemPorId = computed(() => new Map(this.itens().map((i) => [i.id, i])));
   pacotePorId = computed(() => new Map(this.pacotes().map((p) => [p.id, p])));
 
-  // "Adicionar" de cada empresa: "i12" = item do Acervo 12; "p3" = pacote 3.
-  novo: Record<Empresa, { escolha: string; qtd: number }> = { cenario: { escolha: "", qtd: 1 }, connect: { escolha: "", qtd: 1 } };
   erro = signal("");
   salvando = signal(false);
   private base = "";
@@ -132,40 +130,42 @@ export class OrcamentoFormComponent {
     return (this.itemPorId().get(l.equipamento_id ?? 0) ?? this.pacotePorId().get(l.pacote_id ?? 0))?.preco_centavos;
   }
 
-  adicionar(empresa: Empresa) {
-    const { escolha, qtd } = this.novo[empresa];
-    if (!escolha) return;
-    if (!inteiro(qtd, 1, 99999)) return this.erro.set("A quantidade deve ser um número inteiro, 1 ou mais.");
-    this.incluirEscolha(empresa, escolha, Number(qtd));
-    this.novo[empresa] = { escolha: "", qtd: 1 };
-  }
-
-  // Janela "Escolher vários". Na Connect os pacotes vêm primeiro; na Cenário, o Acervo.
-  private empresaDosVarios: Empresa = "cenario";
-  abrirVarios(empresa: Empresa, janela: EscolherVariosComponent) {
-    this.empresaDosVarios = empresa;
-    const pacotes: Opcao[] = this.pacotes().map((p) => ({ chave: `p${p.id}`, categoria: "Pacotes prontos", texto: p.nome, livre: null, foto_id: p.foto_id }));
-    const itens: Opcao[] = this.itens().map((i) => ({
+  // Lista com caixinhas. Na Connect os pacotes vêm primeiro; na Cenário, o Acervo.
+  private opcoesDe = (empresa: Empresa) => computed(() => {
+    const pacotes = this.pacotes().map((p): Opcao => ({ chave: `p${p.id}`, categoria: "Pacotes prontos", texto: p.nome, livre: null, foto_id: p.foto_id }));
+    const itens = this.itens().map((i): Opcao => ({
       chave: `i${i.id}`, categoria: i.categoria, texto: [i.nome, i.modelo, i.cor, i.tamanho].filter(Boolean).join(" "),
       livre: this.livres().get(i.id) ?? null, foto_id: i.foto_id,
     }));
-    janela.abrir(empresa === "connect" ? [...pacotes, ...itens] : [...itens, ...pacotes]);
-  }
-  adicionarVarios(escolhas: Escolha[]) {
-    for (const e of escolhas) this.incluirEscolha(this.empresaDosVarios, e.chave, e.qtd);
-  }
+    return empresa === "connect" ? [...pacotes, ...itens] : [...itens, ...pacotes];
+  });
+  opcoes = { cenario: this.opcoesDe("cenario"), connect: this.opcoesDe("connect") };
+  // "i12" = item do Acervo 12; "p3" = pacote 3.
+  private chaveDa = (l: LinhaTela) => (l.equipamento_id ? `i${l.equipamento_id}` : l.pacote_id ? `p${l.pacote_id}` : "");
+  private achar = (empresa: Empresa, chave: string) => this.linhas().find((l) => l.empresa === empresa && this.chaveDa(l) === chave);
+  qtdEm: Record<Empresa, (chave: string) => number | undefined> = {
+    cenario: (chave) => this.achar("cenario", chave)?.qtd,
+    connect: (chave) => this.achar("connect", chave)?.qtd,
+  };
 
-  private incluirEscolha(empresa: Empresa, escolha: string, qtd: number) {
-    const id = Number(escolha.slice(1));
-    const i = escolha[0] === "i" ? this.itemPorId().get(id) : undefined;
-    const p = escolha[0] === "p" ? this.pacotePorId().get(id) : undefined;
-    const sugerido = valorSugerido((i ?? p)?.preco_centavos, qtd);
+  marcar(empresa: Empresa, { chave, sim }: { chave: string; sim: boolean }) {
+    if (!sim) return this.linhas.update((ls) => ls.filter((l) => l.empresa !== empresa || this.chaveDa(l) !== chave));
+    const id = Number(chave.slice(1));
+    const i = chave[0] === "i" ? this.itemPorId().get(id) : undefined;
+    const p = chave[0] === "p" ? this.pacotePorId().get(id) : undefined;
+    const sugerido = valorSugerido((i ?? p)?.preco_centavos, 1);
     this.incluir({
       empresa, equipamento_id: i?.id ?? null, pacote_id: p?.id ?? null,
       titulo: i ? [i.nome, i.modelo].filter(Boolean).join(" ") : p!.nome,
       descricao: i ? [i.cor, i.tamanho].filter(Boolean).join(" · ") : p!.descricao ?? "",
-      qtd, valor: sugerido == null ? null : sugerido / 100, manual: false, incluso: false, foto_id: (i ?? p)!.foto_id,
+      qtd: 1, valor: sugerido == null ? null : sugerido / 100, manual: false, incluso: false, foto_id: (i ?? p)!.foto_id,
     });
+  }
+  qtdDaLista(empresa: Empresa, { chave, qtd }: { chave: string; qtd: number }) {
+    const l = this.achar(empresa, chave);
+    if (!l) return;
+    l.qtd = qtd;
+    this.mudarQtd(l);
   }
 
   linhaLivre(empresa: Empresa) {
@@ -179,9 +179,9 @@ export class OrcamentoFormComponent {
   }
 
   mudarQtd(l: LinhaTela) {
-    if (l.manual) return;
     const s = valorSugerido(this.preco(l), Number(l.qtd));
-    if (s != null) l.valor = s / 100;
+    if (!l.manual && s != null) l.valor = s / 100;
+    this.linhas.set([...this.linhas()]); // avisa a lista de seleção
   }
 
   remover(l: LinhaTela) {

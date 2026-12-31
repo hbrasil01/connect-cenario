@@ -88,33 +88,9 @@
             </div>
           }
 
-          <div class="linha-add">
-            <label class="cresce">
-              Adicionar
-              <select [name]="'novo-' + e.id" [(ngModel)]="novo[e.id].escolha">
-                <option value="">Escolha um item do Acervo ou pacote</option>
-                @if (e.id === "connect") {
-                  <optgroup label="Pacotes prontos">
-                    @for (p of pacotes(); track p.id) {
-                      <option [value]="'p' + p.id">{{ p.nome }}</option>
-                    }
-                  </optgroup>
-                }
-                @for (i of itens(); track i.id) {
-                  <option [value]="'i' + i.id">{{ i.categoria }} – {{ descricaoItem(i) }}</option>
-                }
-                @if (e.id === "cenario") {
-                  <optgroup label="Pacotes prontos">
-                    @for (p of pacotes(); track p.id) {
-                      <option [value]="'p' + p.id">{{ p.nome }}</option>
-                    }
-                  </optgroup>
-                }
-              </select>
-            </label>
-            <label class="curto">Qtd <input [name]="'novo-qtd-' + e.id" type="number" min="1" step="1" [(ngModel)]="novo[e.id].qtd" /></label>
-            <button type="button" class="secundario" (click)="adicionar(e.id)">Adicionar</button>
-            <button type="button" (click)="abrirVarios(e.id, varios)">Escolher vários</button>
+          <div class="orc-adicionar">
+            <app-seletor-itens [opcoes]="opcoes[e.id]()" [qtdDe]="qtdEm[e.id]" [comFoto]="true"
+              (marcar)="marcar(e.id, $event)" (quantidade)="qtdDaLista(e.id, $event)" />
             <button type="button" class="secundario" (click)="linhaLivre(e.id)">+ Linha livre</button>
           </div>
 
@@ -137,7 +113,6 @@
         <button type="submit" [disabled]="salvando()">{{ salvando() ? "Salvando…" : "Salvar orçamento" }}</button>
       </div>
     </form>
-    <app-escolher-varios #varios [comFoto]="true" (escolhidos)="adicionarVarios($event)" />
   } @else if (erro()) {
     <p class="erro" role="alert">{{ erro() }}</p>
     <a class="botao secundario" routerLink="/orcamentos">Voltar</a>

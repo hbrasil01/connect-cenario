@@ -143,25 +143,9 @@
 
       <div class="cartao largo">
         <h2>Material</h2>
-        @if (!o.data_evento) {
-          <p class="aviso">Escolha a data do evento para ver o que está livre e adicionar material.</p>
-        }
-        <div class="linha-add">
-          <label class="cresce">
-            Item
-            <select name="novo_equip" [(ngModel)]="novoItem.equipamento_id">
-              <option [ngValue]="0">Selecione…</option>
-              @for (e of equipamentos(); track e.id) {
-                <option [ngValue]="e.id" [disabled]="!o.data_evento || restante(e.id) <= 0">
-                  {{ descricao(e) }}{{ situacao(e.id) }}
-                </option>
-              }
-            </select>
-          </label>
-          <label class="curto">Qtd <input name="novo_qtd" type="number" min="1" step="1" [(ngModel)]="novoItem.qtd" /></label>
-          <button type="button" class="secundario" (click)="adicionarItem()">Adicionar</button>
-          <button type="button" [disabled]="!o.data_evento" (click)="varios.abrir(opcoesDeMaterial())">Escolher vários</button>
-        </div>
+        <app-seletor-itens [opcoes]="opcoesDeMaterial()" [qtdDe]="qtdNaOs" [limitar]="true"
+          [bloqueio]="o.data_evento ? '' : 'Escolha a data do evento para selecionar o material'"
+          (marcar)="marcarMaterial($event)" (quantidade)="mudarQtd($event.chave, $event.qtd)" />
         @if (mostrarRetorno() && itens().length) {
           <div class="retorno-topo">
             <p class="aviso">
@@ -198,7 +182,7 @@
                 </td>
                 <td class="num">{{ o.data_evento ? livre(i.equipamento_id) : "—" }}</td>
                 <td class="num">
-                  <input class="qtd" type="number" min="1" step="1" [name]="'qtd' + i.equipamento_id" [(ngModel)]="i.qtd"
+                  <input class="qtd" type="number" min="1" step="1" [name]="'qtd' + i.equipamento_id" [ngModel]="i.qtd" (ngModelChange)="mudarQtd('' + i.equipamento_id, $event)"
                     [attr.aria-label]="'Quantidade de ' + descricao(equipPorId().get(i.equipamento_id))" />
                 </td>
                 @if (mostrarRetorno()) {
@@ -324,7 +308,6 @@
         <button type="submit" [disabled]="salvando()">{{ salvando() ? "Salvando…" : "Salvar OS" }}</button>
       </div>
     </form>
-    <app-escolher-varios #varios [limitar]="true" (escolhidos)="adicionarVarios($event)" />
   } @else if (erro()) {
     <p class="erro" role="alert">{{ erro() }}</p>
   }

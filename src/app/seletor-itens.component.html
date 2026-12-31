@@ -1,0 +1,57 @@
+<button type="button" class="seletor-campo" [disabled]="!!bloqueio()" [attr.aria-expanded]="aberto()" (click)="alternar()">
+  <span>{{ bloqueio() || (marcados() ? marcados() + (marcados() === 1 ? " item marcado" : " itens marcados") : "Selecione os itens…") }}</span>
+  <span aria-hidden="true">{{ aberto() ? "▴" : "▾" }}</span>
+</button>
+
+@if (aberto() && !bloqueio()) {
+  <div class="seletor-painel" (keydown.enter)="$any($event.target).tagName === 'INPUT' && $event.preventDefault()">
+    <div class="filtros">
+      <label class="busca">
+        Buscar
+        <input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Nome, cor, tamanho" />
+      </label>
+      <label>
+        Categoria
+        <select [ngModel]="categoria()" (ngModelChange)="categoria.set($event)">
+          <option value="">Todas</option>
+          @for (c of categorias(); track c) {
+            <option [value]="c">{{ c }}</option>
+          }
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" [ngModel]="so()" (ngModelChange)="so.set($event)" /> Só os marcados</label>
+    </div>
+    <ul class="seletor-lista">
+      @for (o of filtradas(); track o.chave) {
+        <li [class.marcado]="marcado(o)" [class.sem-estoque]="indisponivel(o)">
+          <label class="check">
+            <input type="checkbox" [disabled]="indisponivel(o)" [ngModel]="marcado(o)" (ngModelChange)="marcar.emit({ chave: o.chave, sim: $event })" />
+            @if (comFoto()) {
+              @if (minis().get(o.foto_id ?? 0); as f) {
+                <img class="foto-lista" [src]="f" alt="" />
+              } @else {
+                <span class="foto-lista"></span>
+              }
+            }
+            <span>
+              {{ o.texto }} <small>{{ o.categoria }}</small>
+              @if (o.nota) {
+                <br /><small>{{ o.nota }}</small>
+              }
+            </span>
+          </label>
+          @if (o.livre !== null) {
+            <small [class.erro]="passou(o)">{{ o.livre }} livre{{ o.livre === 1 ? "" : "s" }}</small>
+          }
+          @if (marcado(o)) {
+            <input type="number" min="1" step="1" [ngModel]="qtdDe()(o.chave)" (ngModelChange)="quantidade.emit({ chave: o.chave, qtd: $event })"
+              [attr.aria-label]="'Quantidade de ' + o.texto + ' na lista'" />
+          }
+        </li>
+      } @empty {
+        <li class="aviso">Nenhum item encontrado.</li>
+      }
+    </ul>
+    <div class="acoes"><button type="button" (click)="aberto.set(false)">Pronto</button></div>
+  </div>
+}
