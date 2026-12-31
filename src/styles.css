@@ -196,6 +196,13 @@ td.col-foto { padding-block: 0.35rem; padding-right: 0; }
 .sem-foto { display: flex; align-items: center; justify-content: center; color: var(--texto-suave); font-size: 0.85rem; }
 .importar-itens { display: flex; flex-direction: column; gap: 0.4rem; }
 .importar-itens > div { display: flex; gap: 0.5rem; align-items: center; }
+td.importar-acoes { white-space: normal; width: 11rem; }
+.importar-acoes button { width: 100%; }
+td.importar-acoes > * + * { margin: 0.35rem 0 0; }
+.importar-novo { display: grid; grid-template-columns: 1fr 1fr 5rem; gap: 0.5rem; }
+.importar-novo label:first-child { grid-column: 1 / -1; }
+.importar-novo label { margin: 0; }
+.importar-novo input { width: 100%; min-width: 0; }
 .importar-itens select { flex: 1; min-width: 0; }
 
 .sub { font-family: var(--titulo-sans); font-size: 0.85rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--dourado); margin: 0.25rem 0 0; }
