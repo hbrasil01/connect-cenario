@@ -15,4 +15,4 @@
 - A foto e os textos ficam copiados na linha: mudar o Acervo não altera orçamento já feito.
 - As folhas do PDF são divididas medindo cada item, porque o WebKit não respeita bem as quebras automáticas.
 
-**Falta (entrega 3):** aprovado vira OS.
+**Entrega 3 (feita em seguida):** aprovado vira OS: `paraOs`, `ligarOs` e `soltarOs` em `orcamentos-regras.ts`, ligados ao formulário da OS.

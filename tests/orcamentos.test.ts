@@ -5,7 +5,7 @@ import { createClient } from "@libsql/client";
 import { adaptar } from "../src/app/banco.ts";
 import { gravarFoto } from "../src/app/fotos/fotos-regras.ts";
 import {
-  excluirOrcamento, faltaParaPdf, gravarOrcamento, lerOrcamento, nomeArquivo, paginar, totalEmpresa, valorSinal, valorSugerido, vencido,
+  empresasParaOs, excluirOrcamento, faltaParaPdf, gravarOrcamento, lerOrcamento, ligarOs, nomeArquivo, paginar, paraOs, soltarOs, totalEmpresa, valorSinal, valorSugerido, vencido,
   type Linha, type Orcamento, type Situacao,
 } from "../src/app/orcamentos/orcamentos-regras.ts";
 
@@ -93,4 +93,35 @@ test("a foto do orçamento sobrevive ao cadastro e some quando ninguém mais usa
   assert.deepEqual(await fotos(), [f2, p]);
   await gravarFoto(b, [1], null, "pacotes");
   assert.deepEqual(await fotos(), [f2]);
+});
+
+test("para a OS: soma itens iguais, o resto vira texto, só das empresas escolhidas", () => {
+  const ls = [linha({ equipamento_id: 1, qtd: 2 }), linha({ equipamento_id: 1, qtd: 3 }), linha({ titulo: "Flores", qtd: 4 }),
+    linha({ empresa: "connect", equipamento_id: 1, qtd: 1 }), linha({ empresa: "connect", pacote_id: 1, titulo: "Som" })];
+  const c = paraOs(ls, ["cenario"]);
+  assert.deepEqual([[...c.itens], c.obs], [[[1, 5]], "4 × Flores"]);
+  const d = paraOs(ls, ["cenario", "connect"]);
+  assert.deepEqual([[...d.itens], d.obs], [[[1, 6]], "4 × Flores\nSom"]);
+  const ids = (s: Situacao[], os: number | null) => empresasParaOs(s, ls, os).map((e) => e.id);
+  assert.deepEqual(ids(sit, null), ["cenario", "connect"]);
+  assert.deepEqual(ids([{ ...sit[0], status: "aprovado" }, sit[1]], 9), ["connect"]);
+  assert.deepEqual(ids([{ ...sit[0], status: "aprovado" }, { ...sit[1], status: "recusado" }], null), ["cenario"]); // aprovado à mão, sem OS
+});
+
+test("liga à OS uma vez só, e excluir a OS solta o orçamento", async () => {
+  const b = await banco();
+  const novaOs = async () => (await b.execute("INSERT INTO os (cliente, data_evento) VALUES ('Ana', '2027-07-10')")).lastInsertId;
+  const id = await gravarOrcamento(b, orc(), sit, [linha({}), linha({ empresa: "connect" })]);
+  const [os1, os2] = [await novaOs(), await novaOs()];
+  await ligarOs(b, id, ["cenario"], os1);
+  const status = async () => Object.fromEntries((await lerOrcamento(b, id))!.situacoes.map((s) => [s.empresa, s.status]));
+  assert.deepEqual([(await lerOrcamento(b, id))!.o.os_id, await status()], [os1, { cenario: "aprovado", connect: "rascunho" }]);
+  await assert.rejects(ligarOs(b, id, ["connect"], os2), /já virou a OS/);
+  await assert.rejects(ligarOs(b, id, ["cenario"], os1), /já foi adicionada/);
+  await ligarOs(b, id, ["connect"], os1);
+  assert.equal((await status())["connect"], "aprovado");
+  await soltarOs(b, os1);
+  assert.equal((await lerOrcamento(b, id))!.o.os_id, null);
+  await ligarOs(b, id, ["cenario"], os2); // pode criar de novo
+  await ligarOs(b, 999, ["cenario"], os2); // orçamento excluído: não atrapalha a OS
 });

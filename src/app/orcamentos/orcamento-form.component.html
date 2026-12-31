@@ -2,7 +2,15 @@
   @if (orc(); as o) {
     <header class="topo">
       <h1>{{ o.id ? "Orçamento nº " + o.id : "Novo orçamento" }}</h1>
-      <a class="botao secundario" routerLink="/orcamentos">Voltar</a>
+      <div class="acoes">
+        <a class="botao secundario" routerLink="/orcamentos">Voltar</a>
+        @if (o.os_id) {
+          <a class="botao secundario" [routerLink]="['/os', o.os_id]" [queryParams]="{ volta: '/orcamentos/' + o.id }">Abrir OS nº {{ o.os_id }}</a>
+        }
+        @if (empresasParaOs().length) {
+          <button type="button" [disabled]="salvando()" (click)="irParaOs()">{{ o.os_id ? "Aprovado: adicionar à OS nº " + o.os_id : "Aprovado: criar OS" }}</button>
+        }
+      </div>
     </header>
 
     <form (ngSubmit)="salvar()">
