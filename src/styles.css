@@ -446,22 +446,24 @@ app-login { flex: 1; display: flex; }
 .cal-clientes { max-width: 100%; font-size: 0.8rem; font-weight: 400; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-lista { margin-top: 1.5rem; }
 
-/* Janela "Escolher vários" */
-.varios {
-  width: min(820px, 92vw); height: min(88vh, 720px); padding: 1.25rem 1.5rem; border: 1px solid var(--borda); border-top: 3px solid var(--champagne);
-  border-radius: 0 0 8px 8px; background: var(--superficie); color: var(--texto);
+/* Campo de seleção com caixinhas */
+app-seletor-itens { display: block; margin-bottom: 0.9rem; }
+.seletor-campo {
+  display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: left; font-weight: 400;
+  background: var(--superficie); color: var(--texto); border: 1px solid var(--borda);
 }
-.varios[open] { display: flex; flex-direction: column; }
-.varios::backdrop { background: rgb(15 20 36 / 0.45); }
-.varios-lista { list-style: none; margin: 0 0 1rem; padding: 0; flex: 1; min-height: 12rem; overflow-y: auto; border: 1px solid var(--borda); border-radius: 6px; }
-.varios-lista li { display: flex; align-items: center; gap: 0.75rem; min-height: 3.2rem; padding: 0.35rem 0.75rem; border-bottom: 1px solid var(--borda); }
-.varios-lista li.marcado { background: var(--marfim); }
-.varios-lista li.sem-estoque { opacity: 0.55; }
-.varios-lista label { flex: 1; min-width: 0; margin: 0; letter-spacing: normal; }
-.varios-lista label > span:not(.foto-lista) { min-width: 0; }
-.varios-lista small { color: var(--texto-suave); white-space: nowrap; }
-.varios-lista small.erro { color: var(--perigo); }
-.varios-lista input[type="number"] { width: 5.5rem; padding: 0.3rem 0.5rem; text-align: right; }
+.seletor-campo:hover:not(:disabled) { background: var(--marfim); }
+.seletor-painel { border: 1px solid var(--borda); border-radius: 0 0 6px 6px; padding: 0.9rem; margin-top: -1px; }
+.seletor-busca { width: 100%; margin-bottom: 0.6rem; }
+.seletor-lista { list-style: none; margin: 0 0 0.9rem; padding: 0; max-height: 24rem; overflow-y: auto; border: 1px solid var(--borda); border-radius: 6px; }
+.seletor-lista li { display: flex; align-items: center; gap: 0.75rem; min-height: 3rem; padding: 0.3rem 0.75rem; border-bottom: 1px solid var(--borda); }
+.seletor-lista li.marcado { background: var(--marfim); }
+.seletor-lista li.sem-estoque { opacity: 0.55; }
+.seletor-lista label { flex: 1; min-width: 0; margin: 0; letter-spacing: normal; }
+.seletor-lista label > span:not(.foto-lista) { min-width: 0; }
+.seletor-lista small { color: var(--texto-suave); }
+.seletor-lista small.erro { color: var(--perigo); white-space: nowrap; }
+.seletor-lista input[type="number"] { width: 5.5rem; padding: 0.3rem 0.5rem; text-align: right; }
 
 /* ===== Orçamentos ===== */
 .orc-largo { max-width: 1100px; }
@@ -480,8 +482,8 @@ app-login { flex: 1; display: flex; }
 .orc-botoes button { padding: 0.4rem 0.6rem; }
 .orc-botoes button:disabled { opacity: 0.35; cursor: default; }
 .orc-botoes .perigo { grid-column: 1 / -1; }
-.cartao .linha-add { border-top: 1px solid var(--borda); padding-top: 0.9rem; }
-.linha-add select { width: 100%; }
+.orc-adicionar { display: flex; gap: 0.75rem; align-items: flex-start; border-top: 1px solid var(--borda); padding-top: 0.9rem; }
+.orc-adicionar app-seletor-itens { flex: 1; min-width: 0; }
 .orc-totais { display: flex; align-items: flex-end; gap: 1rem; border-top: 1px solid var(--borda); padding-top: 0.9rem; }
 .orc-totais label { margin: 0; }
 .orc-totais input { width: 9rem; }
