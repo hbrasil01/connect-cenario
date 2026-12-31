@@ -11,17 +11,21 @@ export function tamanhoReduzido(largura: number, altura: number, max: number) {
 
 // Palavras sem acento, minúsculas e no singular simples ("Cúpulas Bárbara" -> cupula, barbara).
 const palavras = (s: string) => new Set(
-  s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().split(/[^a-z0-9]+/)
+  s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/(\d)\s+(c?m)\b/g, "$1$2").split(/[^a-z0-9]+/)
     .filter((p) => p.length > 1 && !/^(de|da|do|com|em|para|un|jpe?g|png|heic|webp)$/.test(p))
     .map((p) => (p.length > 3 ? p.replace(/s$/, "") : p)),
 );
 
 interface ItemNome { id: number; categoria: string; nome: string; modelo?: string | null; cor?: string | null; tamanho?: string | null }
 
+const doItem = (i: ItemNome) => palavras([i.categoria, i.nome, i.modelo, i.cor, i.tamanho].join(" "));
+
 /** Itens que o nome do arquivo parece descrever (vários, se empatarem: a mesma peça em outras cores). Vazio = não dá para saber. */
 export function sugerirItens(arquivo: string, itens: ItemNome[]): number[] {
   const alvo = palavras(arquivo.replace(/\.\w+$/, ""));
-  const nomes = itens.map((i) => ({ id: i.id, p: palavras([i.categoria, i.nome, i.modelo, i.cor, i.tamanho].join(" ")) }));
+  const nomes = itens.map((i) => ({ id: i.id, p: doItem(i) }))
+    // "Cúpula Duo" não é a "Cúpula Bárbara": além do tipo (primeira palavra), algo do nome tem que bater.
+    .filter((n) => alvo.size < 2 || [...alvo].slice(1).some((a) => n.p.has(a)));
   // Palavra rara pesa mais: "barbara" diz muito, "lustre" quase nada.
   const peso = new Map([...alvo].map((a) => [a, Math.log(1 + itens.length / (nomes.filter((n) => n.p.has(a)).length || 1))]));
   const total = [...peso.values()].reduce((s, v) => s + v, 0);
@@ -31,6 +35,61 @@ export function sugerirItens(arquivo: string, itens: ItemNome[]): number[] {
   if (melhor < 0.5) return [];
   const escolhidos = notas.filter((n) => melhor - n.nota < 1e-9).map((n) => n.id);
   return escolhidos.length > 8 ? [] : escolhidos; // empate grande = nome genérico demais
+}
+
+/** Quando várias fotos sugerem a mesma peça, ela fica só com a mais parecida. */
+export function semRepetir(fotos: { arquivo: string; itens: number[] }[], itens: ItemNome[]): number[][] {
+  const nota = (arquivo: string, id: number) => {
+    const a = palavras(arquivo.replace(/\.\w+$/, ""));
+    const b = doItem(itens.find((i) => i.id === id)!);
+    const comuns = [...a].filter((p) => b.has(p)).length;
+    return comuns / (a.size + b.size - comuns);
+  };
+  const dona = new Map<number, { foto: number; nota: number }>();
+  fotos.forEach((f, foto) => f.itens.forEach((id) => {
+    const n = nota(f.arquivo, id);
+    if (n > (dona.get(id)?.nota ?? -1)) dona.set(id, { foto, nota: n });
+  }));
+  return fotos.map((f, foto) => f.itens.filter((id) => dona.get(id)!.foto === foto));
+}
+
+export interface ItemNovo { categoria: string; nome: string; tamanho: string; qtd: number | null }
+
+// Só vale quando o Acervo ainda não tem a categoria nem peça parecida.
+const CATEGORIA_PADRAO: Record<string, string> = {
+  lustre: "Lustre", mini: "Lustre", cupula: "Cúpula", pendente: "Pendente",
+  luminaria: "Luminária", lampada: "Luminária", manila: "Luminária", tronco: "Luminária",
+  altar: "Cerimônia", arco: "Cerimônia", trave: "Cerimônia", pergolado: "Cerimônia", piso: "Piso",
+};
+const TAMANHO = /\s*(\d+(?:,\d+)?(?:\s?x\s?\d+(?:,\d+)?)+(?:\s?c?m)?|\d+(?:,\d+)?\s?c?m|\d+ braços|(?<=\s)[PMG]$)(?=\s|$)/;
+
+/** Cadastro sugerido pelo nome do arquivo, usando as categorias que o Acervo já tem. A quantidade só a pessoa sabe. */
+export function itemDoArquivo(arquivo: string, itens: ItemNome[]): ItemNovo {
+  const texto = arquivo.replace(/\.\w+$/, "").normalize("NFC").replace(/\s+/g, " ").trim(); // o Mac pode separar os acentos
+  const tamanho = texto.match(TAMANHO)?.[1] ?? "";
+  const nome = (tamanho ? texto.replace(TAMANHO, "") : texto).trim() || texto;
+  const [tipo] = palavras(nome);
+  const vezes = new Map<string, number>();
+  const contar = (campo: (i: ItemNome) => string) => {
+    for (const i of itens) if (tipo && palavras(campo(i)).has(tipo)) vezes.set(i.categoria, (vezes.get(i.categoria) ?? 0) + 1);
+  };
+  contar((i) => i.categoria); // "Lustre de Bambu" -> categoria "Lustres"
+  if (!vezes.size) contar((i) => i.nome); // ou a categoria onde estão as peças com esse nome
+  const [usada] = [...vezes].sort((a, b) => b[1] - a[1])[0] ?? [];
+  return { categoria: usada ?? CATEGORIA_PADRAO[tipo] ?? "Decoração", nome, tamanho, qtd: null };
+}
+
+/** Cadastra a peça com a foto. Se já existir uma com o mesmo nome e tamanho, só põe a foto nela. Chamar dentro de uma transação. */
+export async function cadastrarComFoto(tx: Conexao, n: ItemNovo, foto: Foto) {
+  const nome = n.nome.trim();
+  const tamanho = n.tamanho.trim();
+  const iguais = await tx.select<{ id: number }[]>("SELECT id FROM equipamentos WHERE nome = $1 AND COALESCE(tamanho, '') = $2", [nome, tamanho]);
+  const ids = iguais.map((i) => i.id);
+  if (!ids.length) {
+    ids.push((await tx.execute("INSERT INTO equipamentos (categoria, nome, tamanho, qtd_total) VALUES ($1, $2, $3, $4)",
+      [n.categoria.trim(), nome, tamanho || null, Number(n.qtd ?? 0)])).lastInsertId);
+  }
+  await gravarFoto(tx, ids, foto);
 }
 
 /** Apaga a foto se nenhum cadastro aponta mais para ela. */

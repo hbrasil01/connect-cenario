@@ -6,7 +6,7 @@
 
   <p class="aviso">
     Escolha as fotos de uma vez. O programa sugere o item pelo nome do arquivo: confira cada uma e corrija o que precisar.
-    A mesma foto pode servir a vários itens.
+    A mesma foto pode servir a vários itens. Se a peça não está no Acervo, dá para cadastrar aqui mesmo.
   </p>
   <div class="foto-form">
     <button type="button" class="secundario" [disabled]="!!ocupado()" (click)="arquivos.click()">Escolher fotos</button>
@@ -14,8 +14,22 @@
     @if (linhas().length) {
       <button type="button" [disabled]="!!ocupado() || !prontas()" (click)="gravar()">Gravar {{ prontas() }} de {{ linhas().length }} fotos</button>
     }
+    @if (semItem()) {
+      <button type="button" class="secundario" [disabled]="!!ocupado()" (click)="cadastrarTodas()">Cadastrar como peça nova: {{ semItem() }} sem item</button>
+    }
     <span role="status">{{ ocupado() }}</span>
   </div>
+  @if (novos()) {
+    <p class="aviso">
+      {{ novos() }} {{ novos() === 1 ? "peça nova" : "peças novas" }}: confira o nome e ponha a quantidade que vocês têm.
+      Sem quantidade, a peça entra com 0: vai para o orçamento, mas só entra em OS depois de corrigir no Acervo.
+    </p>
+  }
+  <datalist id="importar-categorias">
+    @for (c of categorias(); track c) {
+      <option [value]="c"></option>
+    }
+  </datalist>
   @for (e of erros(); track $index) {
     <p class="erro" role="alert">{{ e }}</p>
   }
@@ -40,6 +54,14 @@
               <small>{{ l.arquivo }}</small>
             </td>
             <td>
+              @if (l.novo; as n) {
+                <div class="importar-novo">
+                  <label>Nome <input [(ngModel)]="n.nome" [disabled]="!!ocupado()" /></label>
+                  <label>Categoria <input [(ngModel)]="n.categoria" list="importar-categorias" [disabled]="!!ocupado()" /></label>
+                  <label>Tamanho <input [(ngModel)]="n.tamanho" [disabled]="!!ocupado()" /></label>
+                  <label>Qtd <input type="number" min="0" step="1" [(ngModel)]="n.qtd" placeholder="0" [disabled]="!!ocupado()" /></label>
+                </div>
+              } @else {
               <div class="importar-itens">
                 @for (id of l.itens; track $index) {
                   <div>
@@ -55,12 +77,18 @@
                   </div>
                 }
               </div>
+              }
               @if (l.erro) {
                 <p class="erro">{{ l.erro }}</p>
               }
             </td>
-            <td class="acoes">
-              <button type="button" class="secundario" [disabled]="!!ocupado()" (click)="maisUm(l)">+ Outro item</button>
+            <td class="acoes importar-acoes">
+              @if (l.novo) {
+                <button type="button" class="secundario" [disabled]="!!ocupado()" (click)="usarExistente(l)">Já está no Acervo</button>
+              } @else {
+                <button type="button" class="secundario" [disabled]="!!ocupado()" (click)="maisUm(l)">+ Outro item</button>
+                <button type="button" class="secundario" [disabled]="!!ocupado()" (click)="cadastrar(l)">Peça nova</button>
+              }
               <button type="button" class="perigo" [disabled]="!!ocupado()" (click)="remover(l)">Descartar</button>
             </td>
           </tr>
