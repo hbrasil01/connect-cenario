@@ -55,6 +55,13 @@
             <p class="erro">A validade deste orçamento já venceu.</p>
           }
 
+          <!-- Em cima das linhas: embaixo, cada item marcado empurraria a lista para baixo. -->
+          <div class="orc-adicionar">
+            <app-seletor-itens [opcoes]="opcoes[e.id]()" [qtdDe]="qtdEm[e.id]" [comFoto]="true"
+              (marcar)="marcar(e.id, $event)" (quantidade)="qtdDaLista(e.id, $event)" />
+            <button type="button" class="secundario" (click)="linhaLivre(e.id)">+ Linha livre</button>
+          </div>
+
           @for (l of das(e.id); track l.chave; let primeira = $first, ultima = $last) {
             <div class="orc-linha">
               @if (minis().get(l.foto_id ?? 0); as f) {
@@ -87,12 +94,6 @@
               </div>
             </div>
           }
-
-          <div class="orc-adicionar">
-            <app-seletor-itens [opcoes]="opcoes[e.id]()" [qtdDe]="qtdEm[e.id]" [comFoto]="true"
-              (marcar)="marcar(e.id, $event)" (quantidade)="qtdDaLista(e.id, $event)" />
-            <button type="button" class="secundario" (click)="linhaLivre(e.id)">+ Linha livre</button>
-          </div>
 
           <div class="orc-totais">
             @if (e.id === "cenario") {
