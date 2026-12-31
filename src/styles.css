@@ -482,7 +482,7 @@ app-seletor-itens { display: block; margin-bottom: 0.9rem; }
 .orc-botoes button { padding: 0.4rem 0.6rem; }
 .orc-botoes button:disabled { opacity: 0.35; cursor: default; }
 .orc-botoes .perigo { grid-column: 1 / -1; }
-.orc-adicionar { display: flex; gap: 0.75rem; align-items: flex-start; border-top: 1px solid var(--borda); padding-top: 0.9rem; }
+.orc-adicionar { display: flex; gap: 0.75rem; align-items: flex-start; }
 .orc-adicionar app-seletor-itens { flex: 1; min-width: 0; }
 .orc-totais { display: flex; align-items: flex-end; gap: 1rem; border-top: 1px solid var(--borda); padding-top: 0.9rem; }
 .orc-totais label { margin: 0; }
