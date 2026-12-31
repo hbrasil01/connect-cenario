@@ -19,6 +19,12 @@
       </div>
     }
 
+    @if (avisoOrcamento()) {
+      <div class="faixa faixa-ok" role="status">
+        <div><strong>{{ avisoOrcamento() }}</strong> Confira e clique em Salvar OS: só então o orçamento fica como aprovado.</div>
+      </div>
+    }
+
     <form (ngSubmit)="salvar()">
       <div class="cartao largo">
         <h2>Evento</h2>

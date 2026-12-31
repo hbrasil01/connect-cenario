@@ -3,6 +3,7 @@ import { FormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import { dataBR, db, hoje, normalizar, STATUS_OS, usuario } from "../db";
 import { avisar, confirmar } from "../dialogo";
+import { soltarOs } from "../orcamentos/orcamentos-regras";
 import { conflitosDaOs } from "../regras";
 import { apagarRascunho, listarRascunhos, type Rascunho } from "./rascunho";
 
@@ -127,6 +128,7 @@ export class OsListaComponent {
       // Filhos apagados à mão: não dependemos do ON DELETE CASCADE estar ligado no servidor.
       await conn.transacao(async (tx) => {
         for (const t of ["os_itens", "os_veiculos", "os_equipe"]) await tx.execute(`DELETE FROM ${t} WHERE os_id = $1`, [o.id]);
+        await soltarOs(tx, o.id);
         await tx.execute("DELETE FROM os WHERE id = $1", [o.id]);
       });
       await this.carregar();

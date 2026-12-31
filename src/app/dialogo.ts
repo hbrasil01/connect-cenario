@@ -57,6 +57,16 @@ export async function perguntarRascunho(): Promise<"ficar" | "descartar" | "guar
   return r === "guardar" || r === "descartar" ? r : "ficar";
 }
 
+/** O que foi aprovado: devolve os valores escolhidos; [] = desistiu. */
+export async function perguntarAprovado<T extends string>(opcoes: { id: T; nome: string }[]): Promise<T[]> {
+  const r = await abrir("O que o cliente aprovou?", [
+    { texto: "Cancelar", classe: "secundario", valor: "" },
+    ...opcoes.map((o) => ({ texto: `Só ${o.nome}`, classe: "secundario", valor: o.id as string })),
+    { texto: "Os dois", classe: "", valor: "todos" },
+  ]);
+  return opcoes.filter((o) => r === "todos" || r === o.id).map((o) => o.id);
+}
+
 /** Ao sair de um orçamento com alterações não salvas. Esc = continuar nele. */
 export async function perguntarSalvar(): Promise<"ficar" | "descartar" | "salvar"> {
   const r = await abrir("Este orçamento tem alterações que ainda não foram salvas.", [

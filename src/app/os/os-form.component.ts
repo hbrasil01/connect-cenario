@@ -5,6 +5,7 @@ import type { Conexao } from "../banco";
 import { db, paraCentavos, reais, usuario } from "../db";
 import { avisar, confirmar, perguntarRascunho } from "../dialogo";
 import { EscolherVariosComponent, type Escolha, type Opcao } from "../escolher-varios.component";
+import { EMPRESAS, lerOrcamento, ligarOs, OrcamentoJaNaOs, paraOs, type Empresa } from "../orcamentos/orcamentos-regras";
 import { apagarRascunho, guardarRascunho, lerRascunho } from "./rascunho";
 
 class Conflito extends Error {}
@@ -45,7 +46,9 @@ interface Item { equipamento_id: number; qtd: number; qtd_retornada: number | nu
 interface ItemVeiculo { veiculo_id: number; motorista_id: number | null }
 interface Membro { pessoa_id: number; funcao: string; valor: number | null; pago: boolean; dj: boolean } // dj: fica no quadro DJs, não em Equipe
 // Tudo o que se digita na OS.
-interface Conteudo { os: Cabecalho; itens: Item[]; veiculosOs: ItemVeiculo[]; equipe: Membro[] }
+interface Conteudo { os: Cabecalho; itens: Item[]; veiculosOs: ItemVeiculo[]; equipe: Membro[]; orcamento?: DoOrcamento }
+// Partes de um orçamento postas nesta OS e ainda não salvas. Vai junto no rascunho.
+interface DoOrcamento { id: number; empresas: Empresa[] }
 interface Pessoa { id: number; nome: string; valor_padrao_centavos: number | null; dj: number }
 interface Veiculo { id: number; modelo: string; placa: string | null }
 
@@ -76,6 +79,8 @@ export class OsFormComponent {
   private salvo = false;
   rascunhoDe = signal(""); // data do rascunho aberto; "" = não é rascunho
   avisoRascunho = signal("");
+  orcamento = signal<DoOrcamento | undefined>(undefined);
+  avisoOrcamento = signal("");
 
   os = signal<Cabecalho | null>(null);
   itens = signal<Item[]>([]);
@@ -123,7 +128,7 @@ export class OsFormComponent {
   // ===== Rascunho =====
 
   private conteudo() {
-    return JSON.stringify({ os: this.os(), itens: this.itens(), veiculosOs: this.veiculosOs(), equipe: this.equipe() });
+    return JSON.stringify({ os: this.os(), itens: this.itens(), veiculosOs: this.veiculosOs(), equipe: this.equipe(), orcamento: this.orcamento() });
   }
 
   // Chamado pela rota ao sair da OS. false = continua nela.
@@ -152,8 +157,9 @@ export class OsFormComponent {
     this.base = this.conteudo();
     const r = lerRascunho<Conteudo>(this.usuarioId, this.chave);
     if (!r) return;
-    const { os, itens, veiculosOs, equipe } = r.dados;
-    this.guardado = JSON.stringify({ os, itens, veiculosOs, equipe });
+    const { os, itens, veiculosOs, equipe, orcamento } = r.dados;
+    this.guardado = JSON.stringify({ os, itens, veiculosOs, equipe, orcamento });
+    this.orcamento.set(orcamento);
     // O que foi excluído do cadastro depois do rascunho não pode mais ser gravado.
     const i = itens.filter((x) => this.equipPorId().has(x.equipamento_id));
     const v = veiculosOs.filter((x) => this.veiculoPorId().has(x.veiculo_id))
@@ -232,6 +238,7 @@ export class OsFormComponent {
       });
       if (doLayout) await this.usarModelo();
       this.abrirRascunho();
+      await this.trazerOrcamento(conn);
       await this.atualizarDisponibilidade();
       return;
     }
@@ -267,7 +274,35 @@ export class OsFormComponent {
       cache_rafael_recebido: !!o.cache_rafael_recebido,
     });
     this.abrirRascunho();
+    await this.trazerOrcamento(conn);
     await this.atualizarDisponibilidade();
+  }
+
+  // Vindo de um orçamento aprovado: soma o material dele ao que já está na tela. Nada é gravado até salvar a OS.
+  private async trazerOrcamento(conn: Conexao) {
+    const id = Number(this.rota.queryParamMap.get("orcamento"));
+    if (!id) return;
+    const jaAqui = this.orcamento()?.id === id ? this.orcamento()!.empresas : []; // já estavam no rascunho desta OS
+    const pedidas = (this.rota.queryParamMap.get("empresas") ?? "").split(",");
+    const novas = EMPRESAS.map((e) => e.id).filter((e) => pedidas.includes(e) && !jaAqui.includes(e));
+    if (!novas.length) return;
+    const lido = await lerOrcamento(conn, id);
+    if (!lido) {
+      this.erro.set(`O orçamento nº ${id} foi excluído em outro computador.`);
+      return;
+    }
+    const { itens, obs } = paraOs(lido.linhas, novas);
+    const o = this.os()!;
+    this.os.set({
+      ...o,
+      ...(o.id ? {} : { cliente: lido.o.cliente, contato: txt(lido.o.contato), local: txt(lido.o.local), data_evento: txt(lido.o.data_evento) }),
+      obs: [o.obs, obs].filter(Boolean).join("\n"),
+    });
+    for (const [equipamento, qtd] of itens) this.somar(equipamento, qtd);
+    this.orcamento.set({ id, empresas: [...jaAqui, ...novas] });
+    const nomes = EMPRESAS.filter((e) => novas.includes(e.id)).map((e) => e.nome).join(" e ");
+    this.avisoOrcamento.set(
+      `Material de ${nomes} trazido do orçamento nº ${id}.${obs ? " O que não é item do Acervo está em Observações: escolha o material dos pacotes aqui." : ""}`);
   }
 
   // Recalcula o que está livre e quem está ocupado no período desta OS (em todas as empresas).
@@ -548,6 +583,8 @@ export class OsFormComponent {
         const conflitos = this.conflitos(o);
         if (conflitos.length) throw new Conflito(`Não dá para salvar — conflito no período: ${conflitos.join("; ")}.`);
         const id = await this.gravar(tx, o);
+        const orc = this.orcamento();
+        if (orc) await ligarOs(tx, orc.id, orc.empresas, id);
         const local = this.localDaOs();
         if (this.tambemLayout && local && this.itens().length) await this.gravarLayout(tx, local.id, o);
         return id;
@@ -557,7 +594,7 @@ export class OsFormComponent {
       if (imprimir) this.router.navigate(["/os", id, "imprimir"], { queryParams: { volta: this.volta } });
       else this.router.navigateByUrl(this.fechar);
     } catch (e) {
-      this.erro.set(e instanceof Conflito ? e.message : `Erro ao salvar: ${e}`);
+      this.erro.set(e instanceof Conflito || e instanceof OrcamentoJaNaOs ? e.message : `Erro ao salvar: ${e}`);
     } finally {
       this.salvando.set(false);
     }

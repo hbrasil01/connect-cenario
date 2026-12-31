@@ -2,12 +2,12 @@ import { Component, computed, inject, signal } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { db, hoje, paraCentavos, reais } from "../db";
-import { perguntarSalvar } from "../dialogo";
+import { perguntarAprovado, perguntarSalvar } from "../dialogo";
 import { EscolherVariosComponent, type Escolha, type Opcao } from "../escolher-varios.component";
 import { carregarMinis, minis } from "../fotos/fotos";
 import { agora, ITEM_LIVRE_SQL, ordemAcervo } from "../regras";
 import {
-  EMPRESAS, gravarOrcamento, lerOrcamento, OrcamentoExcluido, STATUS_ORCAMENTO, totalEmpresa, valorSinal, valorSugerido, vencido,
+  EMPRESAS, empresasParaOs, gravarOrcamento, lerOrcamento, OrcamentoExcluido, STATUS_ORCAMENTO, totalEmpresa, valorSinal, valorSugerido, vencido,
   type Empresa, type Linha, type Situacao,
 } from "./orcamentos-regras";
 
@@ -276,6 +276,21 @@ export class OrcamentoFormComponent {
 
   async salvar() {
     if (await this.gravar()) this.router.navigate(["/orcamentos"]);
+  }
+
+  empresasParaOs() {
+    return empresasParaOs(Object.values(this.situacoes()), this.paraGravar(), this.orc()!.os_id);
+  }
+
+  // Grava o orçamento e abre a OS preenchida. Só ao salvar a OS é que ele fica como aprovado.
+  async irParaOs() {
+    const opcoes = this.empresasParaOs();
+    const empresas = opcoes.length > 1 ? await perguntarAprovado(opcoes) : opcoes.map((e) => e.id);
+    if (!empresas.length) return;
+    const os = this.orc()!.os_id;
+    const id = await this.gravar();
+    if (id)
+      this.router.navigate(["/os", os ?? "nova"], { queryParams: { orcamento: id, empresas: empresas.join(","), volta: `/orcamentos/${id}` } });
   }
 
   // O PDF sai do que está gravado: salva antes.

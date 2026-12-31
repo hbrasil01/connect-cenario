@@ -143,3 +143,46 @@ export async function lerOrcamento(c: Pick<Conexao, "select">, id: number) {
      FROM orcamento_linhas WHERE orcamento_id = $1 ORDER BY ordem`, [id]);
   return { o, situacoes, linhas: linhas.map((l): Linha => ({ ...l, incluso: !!l.incluso })) };
 }
+
+// ===== Aprovado: vira OS =====
+
+/** Empresas que ainda podem ir para a OS: com itens, não recusadas e, se já há OS, ainda não aprovadas. */
+export const empresasParaOs = (situacoes: Situacao[], linhas: Linha[], osId: number | null) =>
+  EMPRESAS.filter((e) => {
+    const status = situacoes.find((s) => s.empresa === e.id)?.status;
+    return linhas.some((l) => l.empresa === e.id) && status !== "recusado" && !(osId && status === "aprovado");
+  });
+
+/** O que vai para a OS: itens do Acervo somados e, em texto, o que não é item do Acervo. Valores não vão. */
+export function paraOs(linhas: Linha[], empresas: Empresa[]) {
+  const itens = new Map<number, number>();
+  const textos: string[] = [];
+  for (const l of linhas) {
+    if (!empresas.includes(l.empresa)) continue;
+    if (l.equipamento_id) itens.set(l.equipamento_id, (itens.get(l.equipamento_id) ?? 0) + l.qtd);
+    else textos.push(l.qtd > 1 ? `${l.qtd} × ${l.titulo}` : l.titulo);
+  }
+  return { itens, obs: textos.join("\n") };
+}
+
+export class OrcamentoJaNaOs extends Error {}
+
+/** Marca as empresas como aprovadas e guarda o nº da OS. Chamar na mesma transação que grava a OS. */
+export async function ligarOs(tx: Conexao, orcamentoId: number, empresas: Empresa[], osId: number) {
+  const lido = await lerOrcamento(tx, orcamentoId);
+  if (!lido) return; // orçamento excluído em outro computador: a OS vale assim mesmo
+  // Outro computador pode ter feito o mesmo com esta tela aberta: sem isto, sairiam duas OS ou material em dobro.
+  if (lido.o.os_id && lido.o.os_id !== osId)
+    throw new OrcamentoJaNaOs(`O orçamento nº ${orcamentoId} já virou a OS nº ${lido.o.os_id} em outro computador. Nada foi salvo.`);
+  if (lido.o.os_id && lido.situacoes.some((s) => empresas.includes(s.empresa) && s.status === "aprovado"))
+    throw new OrcamentoJaNaOs(`Esta parte do orçamento nº ${orcamentoId} já foi adicionada à OS em outro computador. Nada foi salvo.`);
+  await tx.execute("UPDATE orcamentos SET os_id = $1 WHERE id = $2", [osId, orcamentoId]);
+  for (const e of empresas)
+    await tx.execute("UPDATE orcamento_empresas SET status = 'aprovado' WHERE orcamento_id = $1 AND empresa = $2", [orcamentoId, e]);
+}
+
+/** Antes de excluir uma OS: o orçamento volta a poder criar outra. */
+export async function soltarOs(tx: Conexao, osId: number) {
+  for (const o of await tx.select<{ id: number }[]>("SELECT id FROM orcamentos WHERE os_id = $1", [osId]))
+    await tx.execute("UPDATE orcamentos SET os_id = NULL WHERE id = $1", [o.id]);
+}
