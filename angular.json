@@ -33,6 +33,7 @@
             "allowedCommonJsDependencies": ["promise-limit"],
             "styles": [
               "@fontsource/cormorant-garamond/500.css",
+              "@fontsource/cormorant-garamond/500-italic.css",
               "@fontsource/montserrat/400.css",
               "@fontsource/montserrat/500.css",
               "src/styles.css"

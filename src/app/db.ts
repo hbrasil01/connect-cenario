@@ -5,6 +5,7 @@ import { TURSO } from "./config.local";
 import { atualizarBanco } from "./migracao";
 import sql008 from "../../src-tauri/migrations/008_djs.sql" with { loader: "text" };
 import sql009 from "../../src-tauri/migrations/009_fotos.sql" with { loader: "text" };
+import sql010 from "../../src-tauri/migrations/010_orcamentos.sql" with { loader: "text" };
 
 /** true enquanto o banco não responde por falta de internet (o app mostra o aviso). */
 export const semConexao = signal(false);
@@ -15,7 +16,7 @@ export const usuario = signal<{ id: number; nome: string; login: string; agendaR
 
 const cliente = createClient(TURSO);
 /** Deixa o banco no formato desta versão. Chamado pela tela de login, antes de qualquer outra consulta. */
-export const prepararBanco = () => atualizarBanco(cliente, { 8: sql008, 9: sql009 });
+export const prepararBanco = () => atualizarBanco(cliente, { 8: sql008, 9: sql009, 10: sql010 });
 
 // Banco compartilhado na nuvem (Turso): os três computadores enxergam os mesmos dados.
 // Cada alteração grava no histórico quem fez. Continua uma Promise: as telas usam `const conn = await db`.

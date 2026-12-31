@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import type { Conexao } from "../banco";
 import { db, paraCentavos, reais, usuario } from "../db";
 import { avisar, confirmar, perguntarRascunho } from "../dialogo";
+import { EscolherVariosComponent, type Escolha, type Opcao } from "../escolher-varios.component";
 import { apagarRascunho, guardarRascunho, lerRascunho } from "./rascunho";
 
 class Conflito extends Error {}
@@ -55,7 +56,7 @@ const nulo = (s: string) => s.trim() || null;
 
 @Component({
   selector: "app-os-form",
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, EscolherVariosComponent],
   templateUrl: "./os-form.component.html",
 })
 export class OsFormComponent {
@@ -314,14 +315,28 @@ export class OsFormComponent {
       await avisar(`${this.descricao(this.equipPorId().get(equipamento_id))}${this.situacao(equipamento_id)}. Não dá para adicionar ${q}.`);
       return;
     }
+    this.somar(equipamento_id, q);
+    this.novoItem = { equipamento_id: 0, qtd: 1 };
+  }
+
+  private somar(equipamento_id: number, q: number) {
     const existente = this.itens().find((i) => i.equipamento_id === equipamento_id);
     if (existente) {
-      existente.qtd += q;
+      existente.qtd = Number(existente.qtd) + q;
       this.itens.set([...this.itens()]);
     } else {
       this.itens.set([...this.itens(), { equipamento_id, qtd: q, qtd_retornada: null, avaria: null }]);
     }
-    this.novoItem = { equipamento_id: 0, qtd: 1 };
+  }
+
+  // Janela "Escolher vários": o que ainda dá para adicionar de cada item, já descontado o que está nesta OS.
+  opcoesDeMaterial(): Opcao[] {
+    return this.equipamentos().map((e) => ({
+      chave: String(e.id), categoria: e.categoria, texto: [e.nome, e.modelo, e.cor, e.tamanho].filter(Boolean).join(" "), livre: this.restante(e.id),
+    }));
+  }
+  adicionarVarios(escolhas: Escolha[]) {
+    for (const e of escolhas) this.somar(Number(e.chave), e.qtd);
   }
 
   // ===== Modelos por local =====

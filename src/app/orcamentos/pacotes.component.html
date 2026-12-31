@@ -1,0 +1,96 @@
+<section>
+  <header class="topo">
+    <h1>Pacotes e textos</h1>
+    <div class="acoes">
+      <a class="botao secundario" routerLink="/orcamentos">Voltar</a>
+      <button type="button" (click)="abrir()">+ Novo pacote</button>
+    </div>
+  </header>
+
+  @if (editando(); as e) {
+    <form class="cartao largo" (ngSubmit)="salvar()">
+      <h2>{{ e.id ? "Editar pacote" : "Novo pacote" }}</h2>
+      <div class="grade">
+        <label>Nome <input name="nome" [(ngModel)]="e.nome" placeholder="Ex.: Som, Painel de LED" required /></label>
+        <label>
+          Preço sugerido (R$)
+          <input name="preco" type="number" min="0" step="0.01" [(ngModel)]="e.preco" placeholder="Opcional" />
+        </label>
+        <label class="inteiro">
+          Descrição que sai no orçamento
+          <textarea name="descricao" rows="4" [(ngModel)]="e.descricao"></textarea>
+        </label>
+      </div>
+      @for (item of [e]; track item) {
+        <app-foto-campo [fotoId]="e.foto_id" [(nova)]="fotoNova" (erro)="erro.set($event)" />
+      }
+      @if (erro()) {
+        <p class="erro" role="alert">{{ erro() }}</p>
+      }
+      <div class="acoes">
+        <button type="submit" [disabled]="salvando()">{{ salvando() ? "Salvando…" : "Salvar" }}</button>
+        <button type="button" class="secundario" (click)="editando.set(null)">Cancelar</button>
+      </div>
+    </form>
+  } @else if (erro()) {
+    <p class="erro" role="alert">{{ erro() }}</p>
+  }
+
+  <table>
+    <thead>
+      <tr>
+        <th>Foto</th>
+        <th>Pacote</th>
+        <th class="num">Preço sugerido</th>
+        <th><span class="sr-only">Ações</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (p of pacotes(); track p.id) {
+        <tr>
+          <td class="col-foto">
+            @if (minis().get(p.foto_id ?? 0); as f) {
+              <img class="foto-lista" [src]="f" alt="" />
+            } @else {
+              —
+            }
+          </td>
+          <td><strong>{{ p.nome }}</strong><br /><small>{{ p.descricao }}</small></td>
+          <td class="num orc-valor">{{ reais(p.preco_centavos) }}</td>
+          <td class="acoes">
+            <button type="button" class="secundario" (click)="abrir(p)">Editar</button>
+            <button type="button" class="perigo" (click)="excluir(p)">Excluir</button>
+          </td>
+        </tr>
+      } @empty {
+        <tr><td colspan="4">Nenhum pacote cadastrado.</td></tr>
+      }
+    </tbody>
+  </table>
+
+  <form class="cartao largo orc-textos" (ngSubmit)="salvarTextos()">
+    <h2>Textos do rodapé do PDF</h2>
+    <p class="aviso">O sinal e a validade entram sozinhos, conforme cada orçamento.</p>
+    <div class="grade">
+      @for (t of textos(); track t.empresa) {
+        <div>
+          <label>
+            Contatos da {{ t.nome }}
+            <textarea [name]="'contatos-' + t.empresa" rows="2" [(ngModel)]="t.contatos" placeholder="Instagram, e-mail, telefones"></textarea>
+          </label>
+          <label>
+            Condições da {{ t.nome }}
+            <textarea [name]="'condicoes-' + t.empresa" rows="7" [(ngModel)]="t.condicoes"></textarea>
+          </label>
+        </div>
+      }
+    </div>
+    @if (erroTextos()) {
+      <p class="erro" role="alert">{{ erroTextos() }}</p>
+    }
+    @if (avisoTextos()) {
+      <p class="ok" role="status">{{ avisoTextos() }}</p>
+    }
+    <div class="acoes"><button type="submit" [disabled]="salvando()">Salvar textos</button></div>
+  </form>
+</section>

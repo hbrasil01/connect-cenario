@@ -7,6 +7,10 @@ import { ImportarFotosComponent } from "./fotos/importar-fotos.component";
 import { HistoricoComponent } from "./historico/historico.component";
 import { UsuariosComponent } from "./usuarios/usuarios.component";
 import { LocaisComponent } from "./locais/locais.component";
+import { OrcamentoFormComponent } from "./orcamentos/orcamento-form.component";
+import { OrcamentoPdfComponent } from "./orcamentos/orcamento-pdf.component";
+import { OrcamentosListaComponent } from "./orcamentos/orcamentos-lista.component";
+import { PacotesComponent } from "./orcamentos/pacotes.component";
 import { OsFormComponent } from "./os/os-form.component";
 import { OsImpressaoComponent } from "./os/os-impressao.component";
 import { OsListaComponent } from "./os/os-lista.component";
@@ -16,11 +20,17 @@ import { VeiculosComponent } from "./veiculos/veiculos.component";
 
 // Sair da OS com alterações não salvas: pergunta se quer guardar um rascunho.
 const sairDaOs = [(os: OsFormComponent) => os.podeSair()];
+const sairDoOrcamento = [(o: OrcamentoFormComponent) => o.podeSair()];
 
 // Um acervo e uma lista de OS para as duas empresas.
 export const routes: Routes = [
   { path: "", redirectTo: "os", pathMatch: "full" },
 
+  { path: "orcamentos", component: OrcamentosListaComponent },
+  { path: "orcamentos/novo", component: OrcamentoFormComponent, canDeactivate: sairDoOrcamento },
+  { path: "orcamentos/pacotes", component: PacotesComponent },
+  { path: "orcamentos/:id", component: OrcamentoFormComponent, canDeactivate: sairDoOrcamento },
+  { path: "orcamentos/:id/pdf/:empresa", component: OrcamentoPdfComponent },
   { path: "os", component: OsListaComponent },
   { path: "os/nova", component: OsFormComponent, canDeactivate: sairDaOs },
   { path: "os/:id", component: OsFormComponent, canDeactivate: sairDaOs },

@@ -439,7 +439,95 @@ app-login { flex: 1; display: flex; }
 .cal-clientes { max-width: 100%; font-size: 0.8rem; font-weight: 400; color: var(--texto-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-lista { margin-top: 1.5rem; }
 
+/* Janela "Escolher vários" */
+.varios {
+  width: min(820px, 92vw); height: min(88vh, 720px); padding: 1.25rem 1.5rem; border: 1px solid var(--borda); border-top: 3px solid var(--champagne);
+  border-radius: 0 0 8px 8px; background: var(--superficie); color: var(--texto);
+}
+.varios[open] { display: flex; flex-direction: column; }
+.varios::backdrop { background: rgb(15 20 36 / 0.45); }
+.varios-lista { list-style: none; margin: 0 0 1rem; padding: 0; flex: 1; min-height: 12rem; overflow-y: auto; border: 1px solid var(--borda); border-radius: 6px; }
+.varios-lista li { display: flex; align-items: center; gap: 0.75rem; min-height: 3.2rem; padding: 0.35rem 0.75rem; border-bottom: 1px solid var(--borda); }
+.varios-lista li.marcado { background: var(--marfim); }
+.varios-lista li.sem-estoque { opacity: 0.55; }
+.varios-lista label { flex: 1; min-width: 0; margin: 0; letter-spacing: normal; }
+.varios-lista label > span:not(.foto-lista) { min-width: 0; }
+.varios-lista small { color: var(--texto-suave); white-space: nowrap; }
+.varios-lista small.erro { color: var(--perigo); }
+.varios-lista input[type="number"] { width: 5.5rem; padding: 0.3rem 0.5rem; text-align: right; }
+
+/* ===== Orçamentos ===== */
+.orc-largo { max-width: 1100px; }
+.cartao.orc-connect { border-top-color: var(--noite); }
+.orc-topo { display: flex; align-items: flex-end; gap: 1rem; margin-bottom: 0.75rem; }
+.orc-topo h2 { flex: 1; margin: 0; font-size: 1.9rem; }
+.orc-topo label { margin: 0; }
+.orc-linha { display: grid; grid-template-columns: 130px minmax(0, 1fr) 80px 130px auto; gap: 0.9rem; align-items: start; padding: 0.9rem 0; border-top: 1px solid var(--borda); }
+.orc-linha > img, .orc-linha > .sem-foto { width: 130px; height: 86px; object-fit: cover; border-radius: 6px; background: var(--marfim); }
+.orc-linha label { margin: 0 0 0.4rem; }
+.orc-linha input:not([type="checkbox"]), .orc-linha textarea { width: 100%; min-width: 0; padding: 0.4rem 0.55rem; }
+.orc-texto { display: flex; flex-direction: column; gap: 0.35rem; }
+.orc-texto input { font-weight: 600; }
+.orc-texto textarea { font-size: 0.9rem; }
+.orc-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; padding-top: 1.35rem; }
+.orc-botoes button { padding: 0.4rem 0.6rem; }
+.orc-botoes button:disabled { opacity: 0.35; cursor: default; }
+.orc-botoes .perigo { grid-column: 1 / -1; }
+.cartao .linha-add { border-top: 1px solid var(--borda); padding-top: 0.9rem; }
+.linha-add select { width: 100%; }
+.orc-totais { display: flex; align-items: flex-end; gap: 1rem; border-top: 1px solid var(--borda); padding-top: 0.9rem; }
+.orc-totais label { margin: 0; }
+.orc-totais input { width: 9rem; }
+.orc-totais p { flex: 1; margin: 0; text-align: right; line-height: 1.5; }
+.orc-totais strong { font-size: 1.2rem; }
+.orc-geral { flex-direction: row; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.orc-valor { white-space: nowrap; }
+.orc-parte { white-space: nowrap; line-height: 1.9; }
+.orc-textos { margin-top: 2rem; }
+.orc-textos textarea { width: 100%; }
+.orc-avisos { max-width: 210mm; margin: 0 auto 1rem; }
+.status[data-status="rascunho"] { background: var(--areia); color: var(--dourado); }
+.status[data-status="enviado"] { background: var(--noite); color: var(--marfim); }
+.status[data-status="aprovado"] { background: hsl(140 30% 90%); color: hsl(140 45% 22%); }
+.status[data-status="vencido"], .status[data-status="recusado"] { background: hsl(0 70% 95%); color: var(--perigo); }
+
+/* PDF do orçamento: cada folha tem o tamanho do A4 (1 mm a menos, para nunca sobrar uma página em branco). */
+.pdf-folha {
+  width: 210mm; min-height: 296mm; margin: 0 auto 1.5rem; padding: 14mm; display: flex; flex-direction: column;
+  background: #1b1210; color: #ebddd7; font-size: 14px; line-height: 1.45;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.pdf-connect { background: radial-gradient(circle at 50% 20%, #2a3050, #0f1424 65%); color: #e4edff; }
+.pdf-medida { position: absolute; left: -9999px; top: 0; visibility: hidden; }
+.orc-regua { position: absolute; height: 268mm; } /* altura útil: 296 - 2 x 14 */
+.pdf-folha h1, .pdf-folha h2 { font-family: var(--serifa); font-weight: 500; color: inherit; margin: 0; overflow-wrap: anywhere; }
+.pdf-topo { display: flex; justify-content: space-between; align-items: center; gap: 10mm; border-bottom: 1px solid var(--champagne); padding-bottom: 6mm; }
+.pdf-topo > :first-child { flex: 0 0 62mm; }
+.pdf-topo app-logo-connect { flex-basis: 70mm; }
+.pdf-topo > div { text-align: right; min-width: 0; }
+.pdf-topo em { font-family: var(--serifa); font-size: 19px; color: var(--champagne); }
+.pdf-folha h1 { font-size: 36px; line-height: 1.1; margin: 2px 0 6px; }
+.pdf-linha { display: flex; gap: 6mm; align-items: center; padding-top: 5mm; break-inside: avoid; }
+.pdf-linha img { flex: none; width: 70mm; height: 37mm; object-fit: cover; border: 1px solid var(--champagne); border-radius: 4px; }
+.pdf-linha > div { flex: 1; min-width: 0; }
+.pdf-folha h2 { font-size: 25px; line-height: 1.15; }
+.pdf-linha p { margin: 5px 0 0; font-size: 13px; opacity: 0.88; white-space: pre-line; overflow-wrap: anywhere; }
+.pdf-linha b, .pdf-frete b { font: 500 24px var(--serifa); white-space: nowrap; }
+.pdf-fecho { flex: 1; display: flex; flex-direction: column; padding-top: 5mm; }
+.pdf-medida .pdf-fecho { flex: none; }
+.pdf-frete { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 3mm; }
+.pdf-total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--champagne); padding-top: 3mm; }
+.pdf-total em { font: italic 500 24px var(--serifa); }
+.pdf-total b { font: 500 40px var(--serifa); color: #e6c88d; }
+.pdf-fecho footer { margin-top: auto; padding-top: 8mm; font-size: 12.5px; line-height: 1.6; }
+.pdf-fecho footer p { margin: 0; white-space: pre-line; }
+.pdf-fecho .pdf-contatos { margin-top: 3mm; font-family: var(--titulo-sans); font-weight: 500; color: var(--champagne); }
+
 @media print {
+  /* a sombra cobre o milímetro que falta para o A4 sem criar outra página */
+  .pdf-folha { margin: 0; break-after: page; box-shadow: 0 2mm 0 #1b1210; }
+  .pdf-connect { box-shadow: 0 2mm 0 #0f1424; }
+  .pdf-folha:last-child { break-after: auto; }
   .menu, .faixa, .nao-imprimir { display: none !important; }
   :root, body { background: #fff; }
   app-root { display: block; min-height: 0; }

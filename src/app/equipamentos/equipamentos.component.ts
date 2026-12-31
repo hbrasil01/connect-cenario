@@ -4,7 +4,8 @@ import type { Conexao } from "../banco";
 import { RouterLink } from "@angular/router";
 import { dataBR, db, emUso, normalizar, paraCentavos } from "../db";
 import { avisar, confirmar } from "../dialogo";
-import { carregarMinis, enderecoFoto, lerFoto, minis } from "../fotos/fotos";
+import { FotoCampoComponent } from "../fotos/foto-campo.component";
+import { carregarMinis, minis } from "../fotos/fotos";
 import { apagarFotoSemUso, gravarFoto, type Foto } from "../fotos/fotos-regras";
 import { agora, ITEM_LIVRE_SQL, ordemAcervo, RESERVAS_DO_ITEM_SQL } from "../regras";
 
@@ -27,7 +28,7 @@ const vazio = (s: string | null) => s?.trim() || null;
 
 @Component({
   selector: "app-equipamentos",
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, FotoCampoComponent],
   templateUrl: "./equipamentos.component.html",
 })
 export class EquipamentosComponent {
@@ -48,7 +49,6 @@ export class EquipamentosComponent {
   minis = minis;
   // Foto do formulário: undefined = não mexeu; null = tirar; Foto = trocar.
   fotoNova = signal<Foto | null | undefined>(undefined);
-  lendoFoto = signal(false);
   salvando = signal(false);
   erro = signal("");
 
@@ -64,30 +64,6 @@ export class EquipamentosComponent {
     this.itens.set(itens.sort(ordemAcervo));
     // Depois da lista na tela: foto que demora ou falha não atrapalha o resto.
     carregarMinis(itens.map((i) => i.foto_id)).catch(() => {});
-  }
-
-  /** Endereço da foto mostrada no formulário; "" = sem foto. */
-  fotoAtual(): string {
-    const nova = this.fotoNova();
-    if (nova !== undefined) return nova ? enderecoFoto(nova.mini) : "";
-    return minis().get(this.editando()?.foto_id ?? 0) ?? "";
-  }
-
-  async escolherFoto(campo: HTMLInputElement) {
-    const arquivo = campo.files?.[0];
-    campo.value = ""; // permite escolher o mesmo arquivo de novo
-    if (!arquivo) return;
-    const item = this.editando();
-    this.erro.set("");
-    this.lendoFoto.set(true);
-    try {
-      const foto = await lerFoto(arquivo);
-      if (this.editando() === item) this.fotoNova.set(foto); // o formulário pode ter mudado enquanto lia
-    } catch (e) {
-      this.erro.set(e instanceof Error ? e.message : String(e));
-    } finally {
-      this.lendoFoto.set(false);
-    }
   }
 
   novo() {
@@ -199,6 +175,8 @@ export class EquipamentosComponent {
         if (await emUso(tx, "os_itens", "equipamento_id", i.id)) return "Este item está em uma OS e não pode ser excluído. Ajuste a quantidade em vez disso.";
         if (await emUso(tx, "modelo_itens", "equipamento_id", i.id)) return "Este item está no layout de algum local. Atualize o layout sem ele antes de excluir.";
         const [atual] = await tx.select<{ foto_id: number | null }[]>("SELECT foto_id FROM equipamentos WHERE id = $1", [i.id]);
+        // O orçamento já feito continua com o texto e a foto; só perde o vínculo.
+        await tx.execute("UPDATE orcamento_linhas SET equipamento_id = NULL WHERE equipamento_id = $1", [i.id]);
         await tx.execute("DELETE FROM equipamentos WHERE id = $1", [i.id]);
         await apagarFotoSemUso(tx, atual?.foto_id);
         return "";

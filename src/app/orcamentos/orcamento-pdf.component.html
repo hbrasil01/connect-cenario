@@ -1,0 +1,103 @@
+<div class="acoes-impressao nao-imprimir">
+  <a class="botao secundario" [routerLink]="['/orcamentos', id]">Voltar para o orçamento</a>
+  @if (paginas().length) {
+    @if (situacao()?.status !== "aprovado") {
+      <button type="button" class="secundario" [disabled]="gravando()" (click)="marcarEnviado()">Marcar como enviado hoje</button>
+    }
+    <button type="button" (click)="imprimir()">Salvar PDF / Imprimir</button>
+  }
+</div>
+<div class="orc-avisos nao-imprimir">
+  @if (erro()) {
+    <p class="erro" role="alert">{{ erro() }}</p>
+  }
+  @if (aviso()) {
+    <p class="ok" role="status">{{ aviso() }}</p>
+  }
+  @if (falta().length) {
+    <h1>Falta completar o orçamento</h1>
+    <ul>
+      @for (f of falta(); track f) {
+        <li>{{ f }}</li>
+      }
+    </ul>
+    <a class="botao secundario" routerLink="/orcamentos/pacotes">Preencher contatos e textos</a>
+  } @else if (paginas().length) {
+    <p class="aviso">Na janela que abrir, escolha PDF e depois Salvar como PDF. Depois de mandar ao cliente, volte e clique em "Marcar como enviado hoje".</p>
+  } @else if (!erro()) {
+    <p class="aviso">Montando o PDF…</p>
+  }
+</div>
+
+<ng-template #topo>
+  <header class="pdf-topo">
+    @if (empresa.id === "cenario") {
+      <app-logo-cenario />
+    } @else {
+      <app-logo-connect />
+    }
+    <div>
+      <em>Orçamento para</em>
+      <h1>{{ orc()!.cliente }}</h1>
+      {{ dataLonga(orc()!.data_evento) }}{{ local() ? " · " + local() : "" }}
+    </div>
+  </header>
+</ng-template>
+<ng-template #linha let-l>
+  <div class="pdf-linha">
+    @if (l.foto) {
+      <img [src]="l.foto" alt="" />
+    }
+    <div>
+      <h2>{{ l.qtd > 1 ? l.qtd + " × " : "" }}{{ l.titulo }}</h2>
+      @if (l.descricao) {
+        <p>{{ l.descricao }}</p>
+      }
+    </div>
+    <b>{{ l.incluso ? "incluso" : reais(l.valor_centavos) }}</b>
+  </div>
+</ng-template>
+<ng-template #fecho>
+  <div class="pdf-fecho">
+    @if (frete()) {
+      <div class="pdf-frete"><span>Frete, montagem e desmontagem</span><b>{{ reais(frete()) }}</b></div>
+    }
+    <div class="pdf-total"><em>Total</em><b>{{ reais(total()) }}</b></div>
+    <footer>
+      @if (situacao()?.sinal_pct) {
+        <p>Sinal de {{ situacao()!.sinal_pct }}% na assinatura do contrato: {{ reais(sinal()) }}.</p>
+      }
+      <p>Validade do orçamento: {{ orc()!.validade_dias }} {{ orc()!.validade_dias === 1 ? "dia" : "dias" }}.</p>
+      <p>{{ textos().condicoes }}</p>
+      @if (temFoto()) {
+        <p><em>Fotos meramente ilustrativas.</em></p>
+      }
+      <p class="pdf-contatos">{{ textos().contatos }}</p>
+    </footer>
+  </div>
+</ng-template>
+
+@if (orc() && !falta().length) {
+  @for (p of paginas(); track $index; let primeira = $first, ultima = $last) {
+    <article class="pdf-folha" [class.pdf-connect]="empresa.id === 'connect'">
+      @if (primeira) {
+        <ng-container [ngTemplateOutlet]="topo" />
+      }
+      @for (l of p; track $index) {
+        <ng-container [ngTemplateOutlet]="linha" [ngTemplateOutletContext]="{ $implicit: l }" />
+      }
+      @if (ultima) {
+        <ng-container [ngTemplateOutlet]="fecho" />
+      }
+    </article>
+  } @empty {
+    <article #medida class="pdf-folha pdf-medida" aria-hidden="true">
+      <div class="orc-regua"></div>
+      <ng-container [ngTemplateOutlet]="topo" />
+      @for (l of linhas(); track $index) {
+        <ng-container [ngTemplateOutlet]="linha" [ngTemplateOutletContext]="{ $implicit: l }" />
+      }
+      <ng-container [ngTemplateOutlet]="fecho" />
+    </article>
+  }
+}

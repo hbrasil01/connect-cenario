@@ -56,3 +56,13 @@ export async function perguntarRascunho(): Promise<"ficar" | "descartar" | "guar
   );
   return r === "guardar" || r === "descartar" ? r : "ficar";
 }
+
+/** Ao sair de um orçamento com alterações não salvas. Esc = continuar nele. */
+export async function perguntarSalvar(): Promise<"ficar" | "descartar" | "salvar"> {
+  const r = await abrir("Este orçamento tem alterações que ainda não foram salvas.", [
+    { texto: "Continuar no orçamento", classe: "secundario", valor: "" },
+    { texto: "Sair sem salvar", classe: "perigo", valor: "descartar" },
+    { texto: "Salvar e sair", classe: "", valor: "salvar" },
+  ]);
+  return r === "salvar" || r === "descartar" ? r : "ficar";
+}
