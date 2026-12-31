@@ -1,7 +1,10 @@
 <section>
   <header class="topo">
     <h1>Acervo</h1>
-    <button type="button" (click)="novo()">+ Novo item</button>
+    <div class="acoes">
+      <a class="botao secundario" routerLink="/acervo/fotos">Importar fotos</a>
+      <button type="button" (click)="novo()">+ Novo item</button>
+    </div>
   </header>
 
   @if (editando(); as e) {
@@ -40,6 +43,25 @@
           Observação
           <input name="obs" [(ngModel)]="e.obs" />
         </label>
+        <label>
+          Preço sugerido no orçamento (R$, por unidade)
+          <input name="preco" type="number" min="0" step="0.01" [(ngModel)]="e.preco" placeholder="Opcional" />
+        </label>
+      </div>
+      <div class="foto-form">
+        @if (fotoAtual(); as f) {
+          <img class="foto-item" [src]="f" alt="Foto do item" />
+        } @else {
+          <span class="foto-item sem-foto">Sem foto</span>
+        }
+        <button type="button" class="secundario" [disabled]="lendoFoto()" (click)="arquivo.click()">
+          {{ lendoFoto() ? "Abrindo…" : fotoAtual() ? "Trocar foto" : "Escolher foto" }}
+        </button>
+        <input #arquivo type="file" accept="image/*" hidden aria-label="Foto do item" (change)="escolherFoto(arquivo)" />
+        @if (fotoAtual()) {
+          <button type="button" class="secundario" (click)="fotoNova.set(null)">Tirar foto</button>
+        }
+        <span class="aviso">Ilustrativa, para o orçamento.</span>
       </div>
       <datalist id="lista-categorias">
         @for (c of categorias(); track c) {
@@ -50,7 +72,7 @@
         <p class="erro" role="alert">{{ erro() }}</p>
       }
       <div class="acoes">
-        <button type="submit">Salvar</button>
+        <button type="submit" [disabled]="salvando() || lendoFoto()">{{ salvando() ? "Salvando…" : "Salvar" }}</button>
         <button type="button" class="secundario" (click)="editando.set(null)">Cancelar</button>
       </div>
     </form>
@@ -75,6 +97,7 @@
   <table>
     <thead>
       <tr>
+        <th>Foto</th>
         <th>Categoria</th>
         <th>Nome</th>
         <th>Modelo</th>
@@ -88,6 +111,13 @@
     <tbody>
       @for (item of filtrados(); track item.id) {
         <tr>
+          <td class="col-foto">
+            @if (minis().get(item.foto_id ?? 0); as f) {
+              <img class="foto-lista" [src]="f" alt="" />
+            } @else {
+              —
+            }
+          </td>
           <td>{{ item.categoria }}</td>
           <td>{{ item.nome }}</td>
           <td>{{ item.modelo ?? "—" }}</td>
@@ -102,7 +132,7 @@
         </tr>
       } @empty {
         <tr>
-          <td colspan="8">Nenhum item {{ busca() || categoria() ? "encontrado" : "cadastrado" }}.</td>
+          <td colspan="9">Nenhum item {{ busca() || categoria() ? "encontrado" : "cadastrado" }}.</td>
         </tr>
       }
     </tbody>

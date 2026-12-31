@@ -3,6 +3,7 @@ import { Router, Routes } from "@angular/router";
 import { usuario } from "./db";
 import { CalendarioComponent } from "./calendario/calendario.component";
 import { EquipamentosComponent } from "./equipamentos/equipamentos.component";
+import { ImportarFotosComponent } from "./fotos/importar-fotos.component";
 import { HistoricoComponent } from "./historico/historico.component";
 import { UsuariosComponent } from "./usuarios/usuarios.component";
 import { LocaisComponent } from "./locais/locais.component";
@@ -26,6 +27,7 @@ export const routes: Routes = [
   { path: "os/:id/imprimir", component: OsImpressaoComponent },
   { path: "calendario", component: CalendarioComponent },
   { path: "acervo", component: EquipamentosComponent },
+  { path: "acervo/fotos", component: ImportarFotosComponent },
   { path: "rafael", component: RafaelComponent, canActivate: [() => !!usuario()?.agendaRafael || inject(Router).parseUrl("/os")] },
 
   { path: "veiculos", component: VeiculosComponent },

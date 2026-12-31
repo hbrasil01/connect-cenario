@@ -1,0 +1,71 @@
+<section>
+  <header class="topo">
+    <h1>Importar fotos</h1>
+    <a class="botao secundario" routerLink="/acervo">Voltar ao Acervo</a>
+  </header>
+
+  <p class="aviso">
+    Escolha as fotos de uma vez. O programa sugere o item pelo nome do arquivo: confira cada uma e corrija o que precisar.
+    A mesma foto pode servir a vários itens.
+  </p>
+  <div class="foto-form">
+    <button type="button" class="secundario" [disabled]="!!ocupado()" (click)="arquivos.click()">Escolher fotos</button>
+    <input #arquivos type="file" accept="image/*" multiple hidden aria-label="Fotos para importar" (change)="escolher(arquivos)" />
+    @if (linhas().length) {
+      <button type="button" [disabled]="!!ocupado() || !prontas()" (click)="gravar()">Gravar {{ prontas() }} de {{ linhas().length }} fotos</button>
+    }
+    <span role="status">{{ ocupado() }}</span>
+  </div>
+  @for (e of erros(); track $index) {
+    <p class="erro" role="alert">{{ e }}</p>
+  }
+  @if (aviso()) {
+    <p class="ok" role="status">{{ aviso() }}</p>
+  }
+
+  @if (linhas().length) {
+    <table>
+      <thead>
+        <tr>
+          <th>Foto</th>
+          <th>Item do Acervo</th>
+          <th><span class="sr-only">Ações</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of linhas(); track l.foto) {
+          <tr>
+            <td>
+              <img class="foto-item" [src]="endereco(l.foto.mini)" alt="" />
+              <small>{{ l.arquivo }}</small>
+            </td>
+            <td>
+              <div class="importar-itens">
+                @for (id of l.itens; track $index) {
+                  <div>
+                    <select [ngModel]="id" (ngModelChange)="trocar(l, $index, $event)" [disabled]="!!ocupado()" [attr.aria-label]="'Item da foto ' + l.arquivo">
+                      <option [ngValue]="0">Escolha o item (ou deixe sem gravar)</option>
+                      @for (i of itens(); track i.id) {
+                        <option [ngValue]="i.id">{{ descricao(i) }}</option>
+                      }
+                    </select>
+                    @if (id) {
+                      <button type="button" class="secundario" [disabled]="!!ocupado()" (click)="tirar(l, $index)">Tirar</button>
+                    }
+                  </div>
+                }
+              </div>
+              @if (l.erro) {
+                <p class="erro">{{ l.erro }}</p>
+              }
+            </td>
+            <td class="acoes">
+              <button type="button" class="secundario" [disabled]="!!ocupado()" (click)="maisUm(l)">+ Outro item</button>
+              <button type="button" class="perigo" [disabled]="!!ocupado()" (click)="remover(l)">Descartar</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>
