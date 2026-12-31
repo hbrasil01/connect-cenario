@@ -35,16 +35,11 @@ export class SeletorItensComponent {
   minis = minis;
   aberto = signal(false);
   busca = signal("");
-  categoria = signal("");
-  so = signal(false); // mostrar só os marcados
 
-  categorias = computed(() => [...new Set(this.opcoes().map((o) => o.categoria))]);
   marcados = computed(() => this.opcoes().filter((o) => this.marcado(o)).length);
   filtradas = computed(() => {
     const partes = normalizar(this.busca()).split(/\s+/).filter(Boolean); // "cupula verde" acha em qualquer ordem
     return this.opcoes().filter((o) =>
-      (!this.categoria() || o.categoria === this.categoria()) &&
-      (!this.so() || this.marcado(o)) &&
       partes.every((p) => normalizar(`${o.categoria} ${o.texto}`).includes(p)));
   });
 

@@ -5,22 +5,7 @@
 
 @if (aberto() && !bloqueio()) {
   <div class="seletor-painel" (keydown.enter)="$any($event.target).tagName === 'INPUT' && $event.preventDefault()">
-    <div class="filtros">
-      <label class="busca">
-        Buscar
-        <input type="search" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Nome, cor, tamanho" />
-      </label>
-      <label>
-        Categoria
-        <select [ngModel]="categoria()" (ngModelChange)="categoria.set($event)">
-          <option value="">Todas</option>
-          @for (c of categorias(); track c) {
-            <option [value]="c">{{ c }}</option>
-          }
-        </select>
-      </label>
-      <label class="check"><input type="checkbox" [ngModel]="so()" (ngModelChange)="so.set($event)" /> Só os marcados</label>
-    </div>
+    <input type="search" class="seletor-busca" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Buscar" aria-label="Buscar item" />
     <ul class="seletor-lista">
       @for (o of filtradas(); track o.chave) {
         <li [class.marcado]="marcado(o)" [class.sem-estoque]="indisponivel(o)">
@@ -34,7 +19,7 @@
               }
             }
             <span>
-              {{ o.texto }} <small>{{ o.categoria }}</small>
+              {{ o.categoria }} – {{ o.texto }}
               @if (o.nota) {
                 <br /><small>{{ o.nota }}</small>
               }
